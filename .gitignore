@@ -1,0 +1,21 @@
+# Local rule libraries, source snapshots, and processed artifacts.
+/outputs/
+
+# Personal examples and experimental corpora.
+/work/
+
+# Python bytecode and tool caches.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local Python environments and build artifacts.
+.venv/
+venv/
+build/
+dist/
+*.egg-info/

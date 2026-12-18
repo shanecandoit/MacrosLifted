@@ -1,0 +1,8 @@
+{
+  "name": "service-card",
+  "examples": [
+    {"file": "corpus/billing.txt"},
+    {"file": "corpus/search.txt"},
+    {"file": "corpus/auth.txt"}
+  ]
+}

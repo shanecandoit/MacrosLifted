@@ -1,0 +1,19 @@
+{
+  "name": "loop-to-filter",
+  "boundary": "lines",
+  "scope": "Illustrative JavaScript idiom, requiring a fresh accumulator, ordinary dense array behavior, and compatible predicate semantics.",
+  "pairs": [
+    {
+      "have": "const active = [];\nfor (const user of users) {\n  if (isActive(user)) {\n    active.push(user);\n  }\n}",
+      "want": "const active = users.filter(user => isActive(user));"
+    },
+    {
+      "have": "const available = [];\nfor (const product of products) {\n  if (isAvailable(product)) {\n    available.push(product);\n  }\n}",
+      "want": "const available = products.filter(product => isAvailable(product));"
+    },
+    {
+      "have": "const recent = [];\nfor (const report of reports) {\n  if (isRecent(report)) {\n    recent.push(report);\n  }\n}",
+      "want": "const recent = reports.filter(report => isRecent(report));"
+    }
+  ]
+}

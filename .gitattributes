@@ -1,0 +1,2 @@
+# Inline training examples use LF, so keep the matching fixture files portable.
+examples/** text=auto eol=lf

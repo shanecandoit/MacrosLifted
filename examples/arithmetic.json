@@ -1,0 +1,11 @@
+{
+  "name": "multiply-to-addition",
+  "boundary": "lines",
+  "scope": "Elementary arithmetic on nonnegative integer literals, with a repetition count of at most 32.",
+  "pairs": [
+    {"have": "3 * 4", "want": "3 + 3 + 3 + 3"},
+    {"have": "8 * 2", "want": "8 + 8"},
+    {"have": "7 * 1", "want": "7"},
+    {"have": "5 * 0", "want": "0"}
+  ]
+}

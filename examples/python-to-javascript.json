@@ -1,0 +1,11 @@
+{
+  "name": "comprehension-to-js-map",
+  "boundary": "lines",
+  "output_extension": ".js",
+  "scope": "Task-aligned projection idioms with compatible list/array values, function bindings and declaration context.",
+  "pairs": [
+    {"have": "prices = [get_price(product) for product in products]", "want": "const prices = products.map(product => get_price(product));"},
+    {"have": "labels = [format_label(item) for item in items]", "want": "const labels = items.map(item => format_label(item));"},
+    {"have": "lengths = [get_length(word) for word in words]", "want": "const lengths = words.map(word => get_length(word));"}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "loop-to-map",
+  "boundary": "lines",
+  "scope": "Illustrative JavaScript idiom, requiring review of dense array behavior, fresh accumulator, and projection semantics.",
+  "pairs": [
+    {
+      "have": "const prices = [];\nfor (const product of products) {\n  prices.push(getPrice(product));\n}",
+      "want": "const prices = products.map(product => getPrice(product));"
+    },
+    {
+      "have": "const labels = [];\nfor (const item of items) {\n  labels.push(formatLabel(item));\n}",
+      "want": "const labels = items.map(item => formatLabel(item));"
+    },
+    {
+      "have": "const lengths = [];\nfor (const word of words) {\n  lengths.push(getLength(word));\n}",
+      "want": "const lengths = words.map(word => getLength(word));"
+    }
+  ]
+}

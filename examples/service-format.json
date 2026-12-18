@@ -1,0 +1,9 @@
+{
+  "name": "service-to-record",
+  "boundary": "lines",
+  "pairs": [
+    {"have": "Service: billing\nOwner: finance\nHealth: /billing/health", "want": "billing,finance"},
+    {"have": "Service: search\nOwner: platform\nHealth: /search/health", "want": "search,platform"},
+    {"have": "Service: auth\nOwner: security\nHealth: /auth/health", "want": "auth,security"}
+  ]
+}

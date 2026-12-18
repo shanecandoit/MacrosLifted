@@ -1,0 +1,5 @@
+{
+  "name": "normalize-service",
+  "have": "service={{service:identifier}}\nowner={{owner:identifier}}",
+  "want": "Service: {{service}}\nOwner: {{owner}}"
+}

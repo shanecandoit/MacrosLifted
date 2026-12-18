@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A hands-on guide to learning, inspecting, and applying text transformations with MacroLifting.">
+  <title>MacroLifting - User guide</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f6f2;
+      --paper: #fffefa;
+      --ink: #242a28;
+      --muted: #5d6963;
+      --line: #dfdfd7;
+      --accent: #216a54;
+      --accent-light: #e7f2eb;
+      --code-bg: #1c2625;
+      --code-ink: #e3eee7;
+      --mono: "Cascadia Code", "Consolas", "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 var(--sans); }
+    a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: #174936; }
+    a:focus-visible, button:focus-visible { outline: 3px solid #8baf9e; outline-offset: 4px; }
+    .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1420px; margin: 0 auto; }
+    aside { padding: 2.5rem 1.5rem; border-right: 1px solid var(--line); align-self: start; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
+    .brand { color: var(--ink); text-decoration: none; font-size: 1.1rem; font-weight: 750; letter-spacing: -.035em; }
+    .brand span { color: var(--accent); }
+    .nav-heading { margin: 2rem 0 .5rem; font-size: .76rem; font-weight: 650; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; }
+    nav a { display: block; padding: .45rem .6rem; margin: .15rem 0; color: var(--muted); font-size: .92rem; text-decoration: none; border-radius: .3rem; }
+    nav a:hover { background: var(--accent-light); color: var(--accent); }
+    .aside-links { border-top: 1px solid var(--line); margin-top: 1.5rem; padding-top: 1.1rem; font-size: .86rem; }
+    .aside-links a { display: block; margin-bottom: .45rem; }
+    main { min-width: 0; max-width: 1040px; padding: 3.2rem 4rem 5rem; }
+    header { padding-bottom: 2.2rem; border-bottom: 1px solid var(--line); }
+    .eyebrow { color: var(--accent); font-size: .79rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 .75rem; }
+    h1, h2, h3 { line-height: 1.2; letter-spacing: -.035em; font-weight: 700; }
+    h1 { font-size: clamp(2.3rem, 5vw, 3.7rem); margin: 0 0 1rem; }
+    h2 { font-size: 1.9rem; margin: 0 0 1rem; }
+    h3 { font-size: 1.2rem; margin: 1.9rem 0 .65rem; }
+    p { margin: .7rem 0 1rem; }
+    .lead { font-size: 1.15rem; max-width: 52rem; color: var(--muted); line-height: 1.65; }
+    .section { padding: 2.6rem 0; border-bottom: 1px solid var(--line); }
+    .section > p:first-of-type { max-width: 53rem; }
+    .pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1.3rem 0 .5rem; }
+    .pipeline span { background: var(--paper); border: 1px solid var(--line); padding: .55rem .8rem; font-size: .88rem; font-weight: 600; border-radius: .35rem; }
+    .pipeline i { color: var(--accent); font-style: normal; font-weight: 700; }
+    .callout { padding: .95rem 1.2rem; margin: 1.25rem 0; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 .35rem .35rem 0; }
+    .callout p { margin: .35rem 0; }
+    .callout strong { color: #17503e; }
+    .warning { background: #fbf1dd; border-left-color: #a77828; }
+    .warning strong { color: #815719; }
+    .step { margin-top: 1.6rem; }
+    .step h3 { display: flex; align-items: baseline; gap: .65rem; }
+    .step-num { color: var(--accent); font: 700 .8rem var(--mono); letter-spacing: 0; }
+    code { font: .88em/1.5 var(--mono); background: #eaece6; color: #324b3f; padding: .12em .35em; border-radius: .24em; overflow-wrap: anywhere; }
+    pre { background: var(--code-bg); color: var(--code-ink); border-radius: .4rem; margin: .85rem 0 1.1rem; padding: 1.05rem 1.15rem; font: .88rem/1.65 var(--mono); overflow-x: auto; tab-size: 2; white-space: pre; }
+    pre code { background: none; color: inherit; padding: 0; border-radius: 0; font: inherit; overflow-wrap: normal; }
+    .code-frame { border-radius: .4rem; overflow: hidden; background: var(--code-bg); margin: .85rem 0 1.1rem; }
+    .code-frame pre { margin: 0; border-radius: 0; padding-top: .65rem; }
+    .code-bar { padding: .54rem .8rem .2rem 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: .6rem; color: #a8bfb7; font-size: .76rem; }
+    .copy { display: inline-flex; align-items: center; border: 1px solid #516b61; background: transparent; color: #e0efe7; border-radius: .3rem; cursor: pointer; padding: .3rem .7rem; font: 500 .76rem var(--sans); }
+    .copy:hover { background: #345147; }
+    .code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin: 1rem 0; }
+    .code-pair > div { min-width: 0; }
+    .code-pair pre { margin: .3rem 0; height: auto; min-height: 5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .code-pair pre code { overflow-wrap: anywhere; }
+    .label { color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .caption { font-size: .86rem; color: var(--muted); margin: .6rem 0 1.2rem; }
+    ul, ol { padding-left: 1.3rem; margin: .7rem 0 1.1rem; }
+    li { margin: .36rem 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0 1.2rem; border: 1px solid var(--line); border-radius: .35rem; background: var(--paper); }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; text-align: left; }
+    th { background: #eeefe9; color: #4b5b51; font-size: .76rem; letter-spacing: .03em; text-transform: uppercase; }
+    th, td { padding: .7rem .9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    td:first-child { font-weight: 550; }
+    footer { padding-top: 1.5rem; color: var(--muted); font-size: .88rem; }
+    @media (max-width: 1000px) { .layout { grid-template-columns: 200px minmax(0, 1fr); } main { padding: 2.25rem 2rem 4rem; } aside { padding: 2rem 1rem; } }
+    @media (max-width: 700px) { .layout { display: block; } aside { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); padding: 1.2rem; } .nav-heading, .aside-links { display: none; } nav { display: flex; flex-wrap: wrap; gap: .15rem; margin-top: .7rem; } nav a { font-size: .82rem; padding: .3rem .45rem; } main { padding: 1.6rem 1.15rem 3rem; } .code-pair { grid-template-columns: 1fr; } h2 { font-size: 1.6rem; } }
+    @media print { aside, .copy { display: none; } .layout { display: block; } main { max-width: none; padding: 0; } pre { white-space: pre-wrap; background: #eee; color: #111; border: 1px solid #bbb; } .code-frame { background: #eee; } .code-bar { color: #222; } a { color: #111; } .section { padding: 1.25rem 0; } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <a class="brand" href="#top">Macro<span>Lifting</span></a>
+      <p class="nav-heading">User guide</p>
+      <nav aria-label="Guide contents">
+        <a href="#start">Getting started</a>
+        <a href="#your-first-rule">Your first custom rule</a>
+        <a href="#arithmetic">Multiplication → addition</a>
+        <a href="#javascript">JavaScript rewrites</a>
+        <a href="#translation">Cross-language translation</a>
+        <a href="#text">Text and records</a>
+        <a href="#mining">Mining and folding</a>
+        <a href="#own-rules">Rule authoring</a>
+        <a href="#outputs">Saved outputs</a>
+        <a href="#commands">Command reference</a>
+        <a href="#scope">Current scope</a>
+      </nav>
+      <div class="aside-links">
+        <a href="README.md">README</a>
+        <a href="core.md">Core design</a>
+        <a href="examples/">Example files</a>
+      </div>
+    </aside>
+
+    <main id="top">
+      <header>
+        <p class="eyebrow">Python prototype</p>
+        <h1>Learn a rule. Apply it to new text.</h1>
+        <p class="lead">MacroLifting discovers patterns in text and learns transformations from examples. Inspect the patterns and their parameters, search for applicable fragments, preview a change, and save the result.</p>
+        <div class="pipeline" aria-label="MacroLifting workflow">
+          <span>Examples</span><i aria-hidden="true">→</i><span>Learned rules</span><i aria-hidden="true">→</i><span>Find matches</span><i aria-hidden="true">→</i><span>Preview</span><i aria-hidden="true">→</i><span>Saved text</span>
+        </div>
+        <p class="caption">A macro describes a recurring form. A rewrite links a source form to a target form. Both can carry references to the examples that support them.</p>
+      </header>
+
+      <section class="section" id="start">
+        <h2>Getting started</h2>
+        <p>Use Python 3.9 or newer. This prototype uses Python's standard library and runs in a terminal.</p>
+        <p>Open Git Bash in the MacroLifting checkout. Adjust the directory below to where you cloned or saved the project.</p>
+        <pre data-copy data-label="Git Bash"><code>cd ~/Documents/code/py/MacrosLifted
+python -m macrolift</code></pre>
+        <p>At the <code>lift&gt;</code> prompt, enter REPL commands. For example, inspect the available commands and saved rules.</p>
+        <pre data-copy data-label="MacroLifting REPL"><code>help
+rules</code></pre>
+        <div class="callout">
+          <p><strong>Command blocks.</strong> Blocks labeled Git Bash run in the terminal. Blocks labeled REPL run inside MacroLifting. Copy the command text directly, without adding the prompt.</p>
+          <p>A fresh checkout starts with an empty local rule library. As you run <code>learn</code>, <code>define</code> or <code>mine</code>, rules are saved to <code>outputs/library.json</code> and loaded at subsequent sessions. Relearning an identical definition adds any new evidence.</p>
+        </div>
+        <p>To start a separate experiment, use <code>--output</code> to choose an empty workspace within <code>outputs/</code>.</p>
+        <pre data-copy data-label="Git Bash"><code>python -m macrolift --output outputs/tutorial</code></pre>
+      </section>
+
+      <section class="section" id="your-first-rule">
+        <h2>Create your first custom rule</h2>
+        <p>Start with text you already work with and decide what you want it to become. In this walkthrough, each issue record is translated into a short label. You will create the teaching examples and the test input yourself, then learn and apply the rule.</p>
+        <div class="step">
+          <h3><span class="step-num">01</span> Create a teaching manifest</h3>
+          <p>If the REPL is open, enter <code>exit</code> to return to Git Bash. From the project directory, create <code>work/issue-label.json</code> with three example pairs. You can use any text editor or copy this shell command.</p>
+          <pre data-copy data-label="Git Bash"><code>mkdir -p work
+cat &gt; work/issue-label.json &lt;&lt;'JSON'
+{
+  "name": "issue-label",
+  "boundary": "lines",
+  "pairs": [
+    {"have": "Issue: 17 | state: open", "want": "#17 [open]"},
+    {"have": "Issue: 34 | state: closed", "want": "#34 [closed]"},
+    {"have": "Issue: 52 | state: pending", "want": "#52 [pending]"}
+  ]
+}
+JSON</code></pre>
+          <p>Each <code>have</code> is an exact example of text you receive. Its paired <code>want</code> is the exact result you expect. The outer <code>name</code> identifies the learned rule. Complete-line matching is useful for individual records.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">02</span> Create a separate input file</h3>
+          <p>Save new records in <code>work/issues.txt</code>. These are the records you actually want to process, including an unseen status value and an unrelated line.</p>
+          <pre data-copy data-label="Git Bash"><code>cat &gt; work/issues.txt &lt;&lt;'TEXT'
+Issue: 81 | state: open
+Issue: 97 | state: blocked
+Note: review the queue
+TEXT
+python -m macrolift</code></pre>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">03</span> Learn and inspect</h3>
+          <pre data-copy data-label="REPL"><code>learn work/issue-label.json
+show issue-label
+examples issue-label 1</code></pre>
+          <p>The learned rule locates the issue number and status on the source side and places both on the target side. Its two inferred variables are named <code>v1</code> and <code>v2</code>.</p>
+          <pre><code>Have:
+Issue: {{v1:nonnegative_integer}} | state: {{v2:identifier}}
+
+Want:
+#{{v1:nonnegative_integer}} [{{v2:identifier}}]</code></pre>
+          <p><code>show</code> displays the executable patterns. <code>examples</code> retrieves the original training pair behind the rule.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">04</span> Locate new matches</h3>
+          <pre data-copy data-label="REPL"><code>suggest work/issues.txt
+find issue-label work/issues.txt</code></pre>
+          <p>MacroLifting lists two matches and their captured values. The second match uses the new status <code>blocked</code>, demonstrating that the pattern can generalize beyond the literal training examples.</p>
+          <pre><code>1. lines 1..1  {"v1": "81", "v2": "open"}
+   -&gt; '#81 [open]'
+2. lines 2..2  {"v1": "97", "v2": "blocked"}
+   -&gt; '#97 [blocked]'</code></pre>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">05</span> Preview and apply</h3>
+          <pre data-copy data-label="REPL"><code>preview issue-label work/issues.txt
+apply issue-label work/issues.txt</code></pre>
+          <div class="code-pair">
+            <div><span class="label">Your input</span><pre><code>Issue: 81 | state: open
+Issue: 97 | state: blocked
+Note: review the queue</code></pre></div>
+            <div><span class="label">Saved result</span><pre><code>#81 [open]
+#97 [blocked]
+Note: review the queue</code></pre></div>
+          </div>
+          <p>Open the path printed by <code>apply</code> in <code>outputs/processed/</code>. The accompanying record in <code>outputs/patches/</code> documents the applied rule and each replaced range.</p>
+          <p>To apply a rule to one particular match, give its number, as in <code>apply issue-label work/issues.txt 2</code>. The unnumbered command applies all non-overlapping matches.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">06</span> Improve and reuse the rule</h3>
+          <p>Edit the manifest and add a pair whenever you discover another valid variation. Then run <code>learn work/issue-label.json</code> again and inspect the proposed pattern. If the learned definition changes, MacroLifting saves a new version under a suffixed name. Use the name printed by <code>learn</code> for the next search and preview.</p>
+          <p>You can also search a collection of files for the new rule.</p>
+          <pre data-copy data-label="REPL"><code>ingest work/issues.txt
+find issue-label</code></pre>
+          <p>Replace the demonstration pairs and input file with your own text, code snippets, or before-and-after examples. Keep local experiments under <code>work/</code>. Reusable examples you want to share with other users belong under <code>examples/</code> with their referenced input files.</p>
+        </div>
+        <div class="callout">
+          <p><strong>Choose diverse examples.</strong> Vary independent parameters separately, include boundary cases, and reserve a few inputs for evaluation. The interactive workflow is the same for code, records and ordinary text.</p>
+        </div>
+      </section>
+
+      <section class="section" id="arithmetic">
+        <h2>Learn multiplication into repeated addition</h2>
+        <p>This example demonstrates a genuine computed transformation. The target repeats a captured value a captured number of times.</p>
+        <div class="step">
+          <h3><span class="step-num">01</span> Supply paired examples</h3>
+          <p>Open <a href="examples/arithmetic.json">examples/arithmetic.json</a>. The manifest provides several source and target pairs, including the zero and one cases.</p>
+          <pre><code>{
+  "name": "multiply-to-addition",
+  "boundary": "lines",
+  "scope": "Elementary arithmetic on nonnegative integer literals, with a repetition count of at most 32.",
+  "pairs": [
+    {"have": "3 * 4", "want": "3 + 3 + 3 + 3"},
+    {"have": "8 * 2", "want": "8 + 8"},
+    {"have": "7 * 1", "want": "7"},
+    {"have": "5 * 0", "want": "0"}
+  ]
+}</code></pre>
+          <p>The <code>boundary</code> setting requires complete lines of input for this rule. The description in <code>scope</code> explains the intended domain.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">02</span> Learn and inspect the rule</h3>
+          <pre data-copy data-label="REPL"><code>learn examples/arithmetic.json
+show multiply-to-addition</code></pre>
+          <p>The learner identifies two varying integer captures and discovers a target construction that reproduces all four pairs.</p>
+          <pre><code>Have:
+{{v1:nonnegative_integer}} * {{v2:nonnegative_integer}}
+
+Want:
+repeat_join(v1, v2, separator=' + ', empty='0', range=0..32)</code></pre>
+          <p><code>v1</code> is the value, <code>v2</code> is the repetition count, and <code>empty</code> specifies the result for zero repetitions.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">03</span> Find matches and inspect the proposed change</h3>
+          <pre data-copy data-label="REPL"><code>find multiply-to-addition examples/inputs/arithmetic.txt
+preview multiply-to-addition examples/inputs/arithmetic.txt</code></pre>
+          <div class="code-pair">
+            <div><span class="label">Input</span><pre><code>12 * 5
+2 * 0
+6 * 1
+3 * 33
+-3 * 4
+3 * 4.5</code></pre></div>
+            <div><span class="label">Proposed result</span><pre><code>12 + 12 + 12 + 12 + 12
+0
+6
+3 * 33
+-3 * 4
+3 * 4.5</code></pre></div>
+          </div>
+          <p>There are three applicable matches. A count of 33 exceeds the repeat bound, and the negative and decimal examples fall outside the integer pattern.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">04</span> Apply the rule and save the result</h3>
+          <pre data-copy data-label="REPL"><code>apply multiply-to-addition examples/inputs/arithmetic.txt
+examples multiply-to-addition 1</code></pre>
+          <p>The first command writes a processed text file and a patch record. The second retrieves one of the rule's original example pairs from its saved snapshots.</p>
+          <p>Open the resulting text under <code>outputs/processed/</code> and inspect the patch JSON under <code>outputs/patches/</code> for captured values and the source ranges.</p>
+        </div>
+      </section>
+
+      <section class="section" id="javascript">
+        <h2>Refactor JavaScript iteration</h2>
+        <p>In the next example, each training pair shows how an accumulating loop can be represented as a <code>map</code> operation. The learner sees varied identifiers across the pairs and binds those that recur in the source and target.</p>
+        <pre data-copy data-label="REPL"><code>learn examples/javascript-map.json
+show loop-to-map
+suggest examples/inputs/loop.js
+find loop-to-map examples/inputs/loop.js
+preview loop-to-map examples/inputs/loop.js
+apply loop-to-map examples/inputs/loop.js</code></pre>
+        <div class="code-pair">
+          <div><span class="label">Have</span><pre><code>const names = [];
+for (const user of users) {
+  names.push(getName(user));
+}</code></pre></div>
+          <div><span class="label">Want</span><pre><code>const names = users.map(user =&gt; getName(user));</code></pre></div>
+        </div>
+        <p class="caption">The processed JavaScript file is saved under <code>outputs/processed/</code>.</p>
+        <h3>What the system learned</h3>
+        <pre><code>Have:
+const {{v1:identifier}} = [];
+for (const {{v2:identifier}} of {{v3:identifier}}) {
+  {{v1:identifier}}.push({{v4:identifier}}({{v2:identifier}}));
+}
+
+Want:
+const {{v1:identifier}} = {{v3:identifier}}.map({{v2:identifier}} =&gt; {{v4:identifier}}({{v2:identifier}}));</code></pre>
+        <p>Repeated placeholders share a binding. For example, the same <code>v1</code> must match both the accumulator declaration and the <code>push</code> receiver. That equality is enforced when searching for matches.</p>
+        <h3>Learn a separate filter rule</h3>
+        <pre data-copy data-label="REPL"><code>learn examples/javascript-filter.json
+preview loop-to-filter examples/inputs/filter.js
+apply loop-to-filter examples/inputs/filter.js</code></pre>
+        <div class="code-pair">
+          <div><span class="label">Have</span><pre><code>const valid = [];
+for (const order of orders) {
+  if (isValid(order)) {
+    valid.push(order);
+  }
+}</code></pre></div>
+          <div><span class="label">Want</span><pre><code>const valid = orders.filter(order =&gt; isValid(order));</code></pre></div>
+        </div>
+        <p class="caption">Training pairs are in <a href="examples/javascript-filter.json">javascript-filter.json</a>. The <code>apply</code> command prints the processed filename.</p>
+        <div class="callout warning">
+          <p><strong>Check program behavior.</strong> These are syntactic rewrite proposals. The example rule scopes assume ordinary dense arrays, fresh accumulators and compatible projection or predicate behavior. Review those assumptions and run the relevant program tests before relying on a transformation.</p>
+        </div>
+      </section>
+
+      <section class="section" id="translation">
+        <h2>Translate a Python idiom to JavaScript</h2>
+        <p>The same engine can connect templates from two languages. The included <a href="examples/python-to-javascript.json">paired examples</a> associate a Python list comprehension with a JavaScript array projection.</p>
+        <pre data-copy data-label="REPL"><code>learn examples/python-to-javascript.json
+show comprehension-to-js-map
+preview comprehension-to-js-map examples/inputs/list-comprehension.py
+apply comprehension-to-js-map examples/inputs/list-comprehension.py</code></pre>
+        <div class="code-pair">
+          <div><span class="label">Python input</span><pre><code>aliases = [get_alias(person) for person in people]</code></pre></div>
+          <div><span class="label">JavaScript output</span><pre><code>const aliases = people.map(person =&gt; get_alias(person));</code></pre></div>
+        </div>
+        <p class="caption"><a href="examples/inputs/list-comprehension.py">Original Python</a> · Generated JavaScript in <code>outputs/processed/</code></p>
+        <p>The source and destination share four parameter roles. The output reorders those parameters to follow JavaScript's syntax. The manifest sets <code>"output_extension": ".js"</code>, so the resulting file has the target language's file extension.</p>
+        <p>Try building additional narrowly scoped translations with diverse, task-aligned pairs. Each rule expresses a specific structural correspondence.</p>
+      </section>
+
+      <section class="section" id="text">
+        <h2>Turn text into records</h2>
+        <p>MacroLifting can also transform ordinary textual forms. This example extracts parameters from a service description into a comma-separated record.</p>
+        <pre data-copy data-label="REPL"><code>learn examples/service-format.json
+show service-to-record
+preview service-to-record examples/inputs/service.txt
+apply service-to-record examples/inputs/service.txt</code></pre>
+        <div class="code-pair">
+          <div><span class="label">Input</span><pre><code>Service: warehouse
+Owner: operations
+Health: /warehouse/health</code></pre></div>
+          <div><span class="label">Output</span><pre><code>warehouse,operations</code></pre></div>
+        </div>
+        <p>The learner captures the service name and owner. Matching also checks that the service name in the URL equals the heading's value. The target uses the two captured values to construct a row in the saved text file.</p>
+        <p>Similar rules could extract information from logs, standardize reports, or convert between file formats.</p>
+      </section>
+
+      <section class="section" id="mining">
+        <h2>Mine and fold a corpus</h2>
+        <p>Paired examples teach rewrites. Unpaired examples teach reusable macros, which can recognize and regenerate the original text.</p>
+        <div class="step">
+          <h3><span class="step-num">01</span> Learn a named macro from files</h3>
+          <p>The <a href="examples/service-macro.json">service macro manifest</a> references three files with a common structure.</p>
+          <pre><code>{
+  "name": "service-card",
+  "examples": [
+    {"file": "corpus/billing.txt"},
+    {"file": "corpus/search.txt"},
+    {"file": "corpus/auth.txt"}
+  ]
+}</code></pre>
+          <pre data-copy data-label="REPL"><code>learn examples/service-macro.json
+show service-card
+examples service-card 1</code></pre>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">02</span> Discover other patterns automatically</h3>
+          <pre data-copy data-label="REPL"><code>ingest examples/corpus
+corpus
+mine 10
+rules</code></pre>
+          <p>Ingestion saves content-addressed copies of the local text files and records their identities. Mining looks for recurring token sequences and similar lines, blocks and documents. The number <code>10</code> selects the maximum number of proposed macros to add.</p>
+          <p>Each mined candidate has an estimated <code>gain</code> in token-cost units. Larger gain means the proposed rule accounts for repeated content economically under the prototype's cost model. Inspect the patterns and their examples to judge their usefulness.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">03</span> Search and generate</h3>
+          <pre data-copy data-label="REPL"><code>find service-card
+suggest examples/inputs/service.txt
+render service-card v1=payments v2=finance</code></pre>
+          <p>Without a filename, <code>find</code> searches the ingested corpus. <code>suggest</code> checks which library rules match the given file. <code>render</code> fills the macro's parameters and saves a newly generated document.</p>
+          <pre><code>Service: payments
+Owner: finance
+Health: /payments/health</code></pre>
+          <p class="caption">The generated service card is saved under <code>outputs/generated/</code>.</p>
+        </div>
+        <div class="step">
+          <h3><span class="step-num">04</span> Fold text into macro applications</h3>
+          <pre data-copy data-label="REPL"><code>fold examples/inputs/service.txt</code></pre>
+          <p>The command searches for macro applications, selects a non-overlapping cover using the estimated token savings, and preserves the remaining content as literal text. The resulting JSON embeds the required macro definitions and the source hash.</p>
+          <p>A macro application in a folded document looks approximately like this.</p>
+          <pre><code>{
+  "rule": "6f623e45675d…",
+  "bindings": {"v1": "warehouse", "v2": "operations"}
+}</code></pre>
+          <p>Use the path printed by <code>fold</code> with <code>expand</code>. The filename depends on the source and folded representation. Replace <code>FILENAME.json</code> below with the filename from your run.</p>
+          <pre><code>expand outputs/folded/FILENAME.json</code></pre>
+          <div class="callout"><p><strong>Exact round trip.</strong> Expansion verifies the original content hash. The expanded result reproduces <a href="examples/inputs/service.txt">the source document</a> byte-for-byte and is saved under <code>outputs/expanded/</code>.</p></div>
+        </div>
+      </section>
+
+      <section class="section" id="own-rules">
+        <h2>More ways to author rules</h2>
+        <h3>Reference before-and-after files</h3>
+        <p>When examples are long or already saved as files, reference them in a learning manifest. Each pair links its before and after fragments. Relative paths are resolved from the directory containing the manifest.</p>
+        <pre><code>{
+  "name": "my-translation",
+  "pairs": [
+    {"have": {"file": "before-1.txt"}, "want": {"file": "after-1.txt"}},
+    {"have": {"file": "before-2.txt"}, "want": {"file": "after-2.txt"}}
+  ]
+}</code></pre>
+        <p>Save the manifest next to the four files and run <code>learn</code> with its path. A reference may also select a particular byte range within a larger file. The start is inclusive and the end is exclusive.</p>
+        <pre><code>{"file": "corpus/billing.txt", "start_byte": 0, "end_byte": 16}</code></pre>
+        <p>Use an <code>examples</code> array with individual text fragments or file references to learn a reusable macro without target examples. The service-card experiment illustrates this format.</p>
+        <h3>Define the pattern yourself</h3>
+        <p>Use a <code>have</code> pattern with named captures and a <code>want</code> construction. Here is the supplied <a href="examples/defined-rule.json">defined-rule.json</a>.</p>
+        <pre><code>{
+  "name": "normalize-service",
+  "have": "service={{service:identifier}}\nowner={{owner:identifier}}",
+  "want": "Service: {{service}}\nOwner: {{owner}}"
+}</code></pre>
+        <pre data-copy data-label="REPL"><code>define examples/defined-rule.json
+show normalize-service
+preview normalize-service examples/inputs/config.txt
+apply normalize-service examples/inputs/config.txt</code></pre>
+        <p>Named captures use the syntax <code>{{name:type}}</code> on the source side. A target placeholder <code>{{name}}</code> refers to the existing binding. If you omit the <code>want</code> field, the definition becomes a macro. The processed configuration demonstrates an explicitly authored rule.</p>
+        <h3>Capture types and settings</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Type</th><th>Matches</th><th>Example</th></tr></thead>
+            <tbody>
+              <tr><td><code>identifier</code></td><td>An identifier-shaped value</td><td><code>getName</code></td></tr>
+              <tr><td><code>nonnegative_integer</code></td><td>Canonical digits representing zero or a positive integer</td><td><code>42</code></td></tr>
+              <tr><td><code>integer</code></td><td>A canonical integer with an optional minus sign</td><td><code>-7</code></td></tr>
+              <tr><td><code>token</code></td><td>Exactly one tokenizer token</td><td><code>:</code></td></tr>
+              <tr><td><code>line</code></td><td>Nonempty text without a line break</td><td><code>quarterly report</code></td></tr>
+              <tr><td><code>span</code></td><td>A bounded contiguous token span, which may be empty</td><td><code>yes, please</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Use <code>"boundary": "lines"</code> for complete-line matches or the default <code>tokens</code> for token-aligned fragments. A variable-length capture is currently limited to 128 tokens. Set <code>output_extension</code> to choose a file extension for generated and rewritten files.</p>
+        <h3>Resolving ambiguous matches</h3>
+        <p>A variable-length capture can yield multiple possible matches. The <code>find</code> command assigns match numbers for a given file. If matches overlap, choose one explicitly when previewing and applying the rewrite.</p>
+        <pre><code>find RULE FILE
+preview RULE FILE 2
+apply RULE FILE 2</code></pre>
+        <p>When all candidates are non-overlapping, omitting the number applies all of them in source order.</p>
+      </section>
+
+      <section class="section" id="outputs">
+        <h2>Where your results are saved</h2>
+        <p>MacroLifting uses <code>outputs/</code> as its default workspace. It records snapshots of the input files it processes. Processed artifacts use content-derived names in separate output directories, and the command prints the path of each result. This directory is created locally and excluded from Git because it contains generated artifacts and machine-specific source references.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Location</th><th>What it contains</th></tr></thead>
+            <tbody>
+              <tr><td><code>library.json</code></td><td>Macros and rewrite rules, stable definition hashes, evidence and scope information.</td></tr>
+              <tr><td><code>corpus.json</code></td><td>Ingested documents, source paths and content hashes.</td></tr>
+              <tr><td><code>sources/</code></td><td>Original file and example snapshots, named by SHA-256.</td></tr>
+              <tr><td><code>processed/</code></td><td>Files produced by applying a selected rewrite.</td></tr>
+              <tr><td><code>patches/</code></td><td>Input references, replaced byte ranges, binding values, replacement text and resulting hash.</td></tr>
+              <tr><td><code>folded/</code></td><td>Lossless document representations containing rules, bindings and literal residue.</td></tr>
+              <tr><td><code>expanded/</code></td><td>Reconstructed documents verified against their source hashes.</td></tr>
+              <tr><td><code>generated/</code></td><td>Text produced by filling rule parameters with <code>render</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Trace a result back to its evidence</h3>
+        <pre data-copy data-label="REPL"><code>show loop-to-map
+examples loop-to-map 1</code></pre>
+        <p>The evidence view reports the original path or manifest entry and its byte range, then reads the stored snapshot. Open the patch record printed by <code>apply loop-to-map</code> to see which rule definition and parameters produced that output.</p>
+        <p>The saved rule library reloads at the next REPL session. Rule names provide convenient aliases, and definition hashes identify the executable patterns and target constructions.</p>
+      </section>
+
+      <section class="section" id="commands">
+        <h2>Command reference</h2>
+        <p>Arguments in square brackets are optional. Use quoted paths when a filename contains spaces. Rule names and unique ID prefixes both work.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>help [COMMAND]</code></td><td>List commands or display a command's syntax.</td></tr>
+              <tr><td><code>learn MANIFEST.json</code></td><td>Infer a macro from examples or a transformation from pairs.</td></tr>
+              <tr><td><code>define RULE.json</code></td><td>Register a hand-authored pattern and optional target.</td></tr>
+              <tr><td><code>rules</code></td><td>List all saved rules.</td></tr>
+              <tr><td><code>show RULE</code></td><td>View the source, target, scope and parameter types.</td></tr>
+              <tr><td><code>examples RULE [NUMBER]</code></td><td>Retrieve the stored evidence for a rule.</td></tr>
+              <tr><td><code>find RULE [FILE]</code></td><td>Search a file or the ingested corpus and list parameter bindings.</td></tr>
+              <tr><td><code>suggest FILE</code></td><td>List library rules that have applicable matches in a file.</td></tr>
+              <tr><td><code>preview RULE FILE [MATCH_NUMBER]</code></td><td>Show a diff for a proposed rewrite.</td></tr>
+              <tr><td><code>apply RULE FILE [MATCH_NUMBER]</code></td><td>Save rewritten text and a patch record.</td></tr>
+              <tr><td><code>render RULE [NAME=VALUE ...]</code></td><td>Instantiate a rule with supplied parameter values.</td></tr>
+              <tr><td><code>ingest PATH [PATH ...]</code></td><td>Snapshot local files or directories for corpus mining.</td></tr>
+              <tr><td><code>corpus</code></td><td>List ingested documents.</td></tr>
+              <tr><td><code>mine [LIMIT]</code></td><td>Discover and save candidate macros.</td></tr>
+              <tr><td><code>fold FILE</code></td><td>Save a lossless representation using library macros and literal residue.</td></tr>
+              <tr><td><code>expand FOLDED.json</code></td><td>Recover and verify the original content.</td></tr>
+              <tr><td><code>exit</code> / <code>quit</code></td><td>Leave the REPL.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Run commands from a script</h3>
+        <p>Use repeatable <code>-c</code> arguments to execute REPL commands directly from Git Bash. This is useful for rerunning experiments.</p>
+        <pre data-copy data-label="Git Bash"><code>python -m macrolift -c 'learn examples/arithmetic.json' -c 'apply multiply-to-addition examples/inputs/arithmetic.txt'</code></pre>
+      </section>
+
+      <section class="section" id="scope">
+        <h2>Current scope and next experiments</h2>
+        <p>The prototype learns flat token patterns through anchored sequence alignment, uses exact literals and typed captures, and supports direct capture transfer and bounded repetition. Exact whitespace is part of the source pattern, so use additional examples or a revised definition to cover different formatting.</p>
+        <ul>
+          <li>For multiline rules, keep file line endings consistent with the teaching examples. File-reference examples retain the original line endings, and the bundled fixtures use LF across platforms.</li>
+          <li>Mining scores candidates using an approximate token cost. The saved JSON representation is designed for inspection and reconstruction.</li>
+          <li>Local corpus ingestion currently skips files over 1 MB and files containing NUL bytes. Mining permits up to 100,000 tokens per run.</li>
+          <li>Paired induction uses the supported construction language. Complex computations and semantic correspondence need richer synthesis or explicitly defined transformations.</li>
+        </ul>
+        <p>Try teaching a rule with three paired examples, then test it on a fourth example with deliberately different parameter values. Use the match list and saved evidence to understand the result.</p>
+        <p>Run the implementation's tests from the project directory.</p>
+        <pre data-copy data-label="Git Bash"><code>python -m unittest discover -s tests -v</code></pre>
+        <p>See <a href="core.md">core.md</a> for the core design, <a href="spec.md">spec.md</a> for the broader specification, and <a href="later.md">later.md</a> for future work.</p>
+      </section>
+
+      <footer>MacroLifting · local Python REPL · guide for the initial prototype</footer>
+    </main>
+  </div>
+  <script>
+    async function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return;
+        } catch (error) {
+          // Some browsers restrict clipboard access for locally opened HTML.
+        }
+      }
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.style.position = 'fixed';
+      field.style.left = '-9999px';
+      document.body.appendChild(field);
+      field.select();
+      const copied = document.execCommand('copy');
+      field.remove();
+      if (!copied) throw new Error('Copy unavailable');
+    }
+
+    document.querySelectorAll('pre[data-copy]').forEach((pre) => {
+      const frame = document.createElement('div');
+      frame.className = 'code-frame';
+      const bar = document.createElement('div');
+      bar.className = 'code-bar';
+      const label = document.createElement('span');
+      label.textContent = pre.dataset.label || 'Commands';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'copy';
+      button.textContent = 'Copy';
+      button.setAttribute('aria-label', `Copy ${label.textContent}`);
+      button.addEventListener('click', async () => {
+        try {
+          await copyText(pre.textContent);
+          button.textContent = 'Copied';
+        } catch (error) {
+          button.textContent = 'Select text';
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        window.setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+      });
+      bar.append(label, button);
+      pre.before(frame);
+      frame.append(bar, pre);
+    });
+  </script>
+</body>
+</html>
