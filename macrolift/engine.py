@@ -15,13 +15,49 @@ PLACEHOLDER = re.compile(r"\{\{([A-Za-z_]\w*)(?::([a-z_]+))?\}\}")
 IDENTIFIER = re.compile(r"(?:[^\W\d]|[$])[\w$]*\Z")
 NATURAL = re.compile(r"(?:0|[1-9][0-9]*)\Z")
 INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)\Z")
-CAPTURE_TYPES = {"span", "line", "token", "identifier", "integer", "nonnegative_integer"}
+NEWLINE = re.compile(r"\r\n|\r|\n")
+CAPTURE_TYPES = {"span", "line", "expr", "token", "identifier", "integer", "nonnegative_integer"}
+WHITESPACE_MODES = {"exact", "loose"}
+BRACKETS = {"(": ")", "[": "]", "{": "}"}
 MAX_CAPTURE_TOKENS = 128
 MAX_REPEAT = 32
 
 
 def tokenize(text: str) -> List[str]:
     return TOKEN.findall(text)
+
+
+def is_space(token: str) -> bool:
+    return token[:1].isspace()
+
+
+def is_newline(token: str) -> bool:
+    return token[:1] in ("\r", "\n")
+
+
+def balanced_prefix(value: str) -> Tuple[bool, int]:
+    """Return whether an expr could still start with value, and its open bracket depth."""
+    expected: List[str] = []
+    quote = None
+    escaped = False
+    for character in value:
+        if quote:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == quote:
+                quote = None
+        elif character in "'\"`":
+            quote = character
+        elif character in BRACKETS:
+            expected.append(BRACKETS[character])
+        elif character in ")]}":
+            if not expected or expected.pop() != character:
+                return False, 0
+        elif character in "\r\n" and not expected:
+            return False, 0
+    return True, len(expected) + bool(quote)
 
 
 def decode(data: bytes) -> str:
@@ -115,6 +151,11 @@ def accepts(kind: str, value: str) -> bool:
         return True
     if kind == "line":
         return bool(value) and "\n" not in value and "\r" not in value
+    if kind == "expr":
+        if not value or value[0].isspace() or value[-1].isspace():
+            return False
+        viable, depth = balanced_prefix(value)
+        return viable and depth == 0
     if kind == "token":
         return len(tokenize(value)) == 1
     if kind == "identifier":
@@ -124,6 +165,15 @@ def accepts(kind: str, value: str) -> bool:
     if kind == "nonnegative_integer":
         return NATURAL.fullmatch(value) is not None
     raise ValueError(f"Unknown capture type: {kind}")
+
+
+def exhausted(kind: str, value: str) -> bool:
+    """True when no longer value of this kind can be accepted, so a search can stop extending."""
+    if kind == "line":
+        return "\n" in value or "\r" in value
+    if kind == "expr":
+        return bool(value) and (value[0].isspace() or not balanced_prefix(value)[0])
+    return False
 
 
 def render(parts: Pattern, bindings: Bindings) -> str:
@@ -204,12 +254,15 @@ class Rule:
     gain: Optional[int] = None
     boundary: str = "tokens"
     output_extension: Optional[str] = None
+    whitespace: str = "exact"
 
     def __post_init__(self) -> None:
         if not self.name or not self.have:
             raise ValueError("A rule needs a name and a nonempty source pattern")
         if self.boundary not in {"tokens", "lines"}:
             raise ValueError("Boundary must be tokens or lines")
+        if self.whitespace not in WHITESPACE_MODES:
+            raise ValueError("Whitespace must be exact or loose")
         if self.output_extension and not re.fullmatch(r"\.[A-Za-z0-9][A-Za-z0-9._-]*", self.output_extension):
             raise ValueError("Output extension must be a file suffix, such as .js")
         if any(isinstance(part, RepeatJoin) for part in self.have):
@@ -235,16 +288,50 @@ class Rule:
         definition = {"have": pattern_data(self.have), "want": None if self.want is None else pattern_data(self.want)}
         if self.boundary != "tokens":
             definition["boundary"] = self.boundary
+        if self.whitespace != "exact":
+            definition["whitespace"] = self.whitespace
         return digest(canonical_json(definition))
 
     def instantiate(self, bindings: Bindings) -> str:
         render(self.have, bindings)
         return render(self.have if self.want is None else self.want, bindings)
 
-    def matches(self, text: str) -> List[Match]:
-        matches = find_matches(self.have, text)
+    def replace(self, text: str, match: Match) -> str:
+        """The replacement for a match, following the file's indentation and line endings in loose mode."""
+        if self.want is None:
+            return text[match.start:match.end]
+        if self.whitespace == "exact":
+            return self.instantiate(match.bindings)
+        line_start = max(text.rfind("\n", 0, match.start), text.rfind("\r", 0, match.start)) + 1
+        indent = re.match(r"[ \t]*", text[line_start:match.start]).group()
+        found_ending = NEWLINE.search(text, match.start) or NEWLINE.search(text)
+        ending = found_ending.group() if found_ending else "\n"
+        base = ""
+        if self.want and isinstance(self.want[0], Literal):
+            base = re.match(r"[ \t]*", self.want[0].text.lstrip("\r\n")).group()
+        pieces = []
+        for index, part in enumerate(self.want):
+            piece = render((part,), match.bindings)
+            if isinstance(part, Literal):
+                # Outer whitespace belongs to the source file. Adjust only the
+                # literal target layout so captured strings stay byte-exact.
+                if index == 0:
+                    piece = piece.lstrip(" \t\r\n")
+                if index == len(self.want) - 1:
+                    piece = piece.rstrip(" \t\r\n")
+                if base:
+                    piece = re.sub(r"(\r\n|\r|\n)" + re.escape(base), r"\1", piece)
+                piece = NEWLINE.sub(lambda _: ending + indent, piece)
+            pieces.append(piece)
+        return "".join(pieces)
+
+    def matches(self, text: str, *, exact: bool = False) -> List[Match]:
+        whitespace = "exact" if exact else self.whitespace
+        matches = find_matches(self.have, text, whitespace=whitespace)
         if self.boundary == "tokens":
             return matches
+        if whitespace == "loose":
+            return [match for match in matches if starts_line(text, match.start) and ends_line(text, match.end)]
         return [match for match in matches if (
             (match.start == 0 or text[match.start - 1] in "\r\n")
             and (match.end == len(text) or text[match.end] in "\r\n" or text[match.end - 1] in "\r\n")
@@ -255,7 +342,7 @@ class Rule:
             "id": self.id, "name": self.name, "kind": self.kind, "have": pattern_data(self.have),
             "want": None if self.want is None else pattern_data(self.want),
             "evidence": self.evidence, "scope": self.scope, "gain": self.gain, "boundary": self.boundary,
-            "output_extension": self.output_extension,
+            "output_extension": self.output_extension, "whitespace": self.whitespace,
         }
 
     @classmethod
@@ -264,7 +351,7 @@ class Rule:
             data["name"], pattern_from_data(data["have"]),
             None if data.get("want") is None else pattern_from_data(data["want"]),
             data.get("evidence", []), data.get("scope", ""), data.get("gain"), data.get("boundary", "tokens"),
-            data.get("output_extension"),
+            data.get("output_extension"), data.get("whitespace", "exact"),
         )
         if data.get("id", rule.id) != rule.id:
             raise ValueError(f"Rule identity mismatch: {rule.name}")
@@ -278,15 +365,93 @@ class Match:
     bindings: Bindings
 
 
-def find_matches(pattern: Pattern, text: str, *, full: bool = False, limit: int = 5000) -> List[Match]:
+def starts_line(text: str, index: int) -> bool:
+    """True when only spaces or tabs separate index from the start of its line."""
+    while index > 0 and text[index - 1] in " \t":
+        index -= 1
+    return index == 0 or text[index - 1] in "\r\n"
+
+
+def ends_line(text: str, index: int) -> bool:
+    """True when only spaces or tabs separate index from the end of its line."""
+    if index > 0 and text[index - 1] in "\r\n":
+        return True
+    while index < len(text) and text[index] in " \t":
+        index += 1
+    return index == len(text) or text[index] in "\r\n"
+
+
+# Markers in a loose literal: optional spaces or tabs, and a required line break with any indentation.
+SPACES, BREAK = 0, 1
+
+
+def loose_literal(tokens: Sequence[str], first: bool, last: bool) -> tuple:
+    """Describe literal tokens so that spacing, indentation and line-ending style do not matter."""
+    items: list = []
+    for token in tokens:
+        if is_space(token):
+            marker = BREAK if is_newline(token) else SPACES
+            if items and isinstance(items[-1], int):
+                items[-1] = max(items[-1], marker)
+            else:
+                items.append(marker)
+        else:
+            if items and not isinstance(items[-1], int):
+                items.append(SPACES)
+            items.append(token)
+    if not first and (not items or not isinstance(items[0], int)):
+        items.insert(0, SPACES)
+    if not last and (not items or not isinstance(items[-1], int)):
+        items.append(SPACES)
+    while first and items and isinstance(items[0], int):
+        items.pop(0)
+    while last and items and isinstance(items[-1], int):
+        items.pop()
+    return tuple(items)
+
+
+def find_matches(pattern: Pattern, text: str, *, full: bool = False, limit: int = 5000, whitespace: str = "exact") -> List[Match]:
     """Enumerate bounded, token-aligned matches, including alternate bindings."""
+    if whitespace not in WHITESPACE_MODES:
+        raise ValueError("Whitespace must be exact or loose")
+    loose = whitespace == "loose"
     tokens = tokenize(text)
+    spaces = [is_space(token) for token in tokens]
     offsets = [0]
     for token in tokens:
         offsets.append(offsets[-1] + len(token))
-    steps = [tuple(tokenize(part.text)) if isinstance(part, Literal) else part for part in pattern]
+    steps = []
+    for index, part in enumerate(pattern):
+        if isinstance(part, Literal):
+            literal = tokenize(part.text)
+            steps.append(loose_literal(literal, index == 0, index == len(pattern) - 1) if loose else tuple(literal))
+        else:
+            steps.append(part)
+    content = [index for index, space in enumerate(spaces) if not space] if loose else list(range(len(tokens)))
+    full_end = (content[-1] + 1 if content else 0) if loose else len(tokens)
     matches: List[Match] = []
     visits = 0
+
+    def literal_end(literal: tuple, position: int) -> Optional[int]:
+        if not loose:
+            end = position + len(literal)
+            return end if tuple(tokens[position:end]) == literal else None
+        for item in literal:
+            if item is SPACES:
+                while position < len(tokens) and spaces[position] and not is_newline(tokens[position]):
+                    position += 1
+            elif item is BREAK:
+                broken = False
+                while position < len(tokens) and spaces[position]:
+                    broken = broken or is_newline(tokens[position])
+                    position += 1
+                if not broken:
+                    return None
+            elif position < len(tokens) and tokens[position] == item:
+                position += 1
+            else:
+                return None
+        return position
 
     def walk(step: int, position: int, start: int, bindings: Bindings) -> None:
         nonlocal visits
@@ -294,15 +459,16 @@ def find_matches(pattern: Pattern, text: str, *, full: bool = False, limit: int 
         if visits > 250_000:
             raise ValueError("Match search budget exceeded. Use a more specific pattern or a smaller file.")
         if step == len(steps):
-            if position > start and (not full or position == len(tokens)):
+            if position > start and (not full or position == full_end):
                 matches.append(Match(offsets[start], offsets[position], dict(bindings)))
                 if len(matches) > limit:
                     raise ValueError(f"More than {limit} matches. Use a more specific pattern.")
             return
         part = steps[step]
         if isinstance(part, tuple):
-            if tuple(tokens[position:position + len(part)]) == part:
-                walk(step + 1, position + len(part), start, bindings)
+            end = literal_end(part, position)
+            if end is not None:
+                walk(step + 1, end, start, bindings)
             return
         if not isinstance(part, Capture):
             raise ValueError("Cannot match an output constructor")
@@ -316,32 +482,71 @@ def find_matches(pattern: Pattern, text: str, *, full: bool = False, limit: int 
         if part.kind == "token":
             maximum = min(maximum, position + 1)
         if full and step == len(steps) - 1:
-            endpoints = [len(tokens)] if position + minimum <= len(tokens) <= maximum else []
+            endpoints = [full_end] if position + minimum <= full_end <= maximum else []
         else:
             endpoints = range(position + minimum, maximum + 1)
         next_step = steps[step + 1] if step + 1 < len(steps) else None
         for end in endpoints:
-            if isinstance(next_step, tuple) and tuple(tokens[end:end + len(next_step)]) != next_step:
-                continue
             value = text[offsets[position]:offsets[end]]
+            if exhausted(part.kind, value):
+                break
+            if loose and end > position and (spaces[position] or spaces[end - 1]):
+                continue
+            if isinstance(next_step, tuple) and literal_end(next_step, end) is None:
+                continue
             if accepts(part.kind, value):
                 bindings[part.name] = value
                 walk(step + 1, end, start, bindings)
                 del bindings[part.name]
 
-    for start in ([0] if full else range(len(tokens))):
+    for start in (content[:1] if full else content):
         walk(0, start, start, {})
     return sorted(matches, key=lambda match: (match.start, match.end, sorted(match.bindings.items())))
 
 
 def infer_type(values: Sequence[str]) -> str:
-    for kind in ("nonnegative_integer", "integer", "identifier", "token", "line", "span"):
+    """Choose the narrowest capture type that accepts every observed value.
+
+    Values containing brackets become expr when every one of them balances, so that later
+    matches cannot stop inside a nested call.
+    """
+    for kind in ("nonnegative_integer", "integer", "identifier", "token"):
+        if all(accepts(kind, value) for value in values):
+            return kind
+    if any(bracket in value for value in values for bracket in "()[]{}") and all(accepts("expr", value) for value in values):
+        return "expr"
+    for kind in ("line", "span"):
         if all(accepts(kind, value) for value in values):
             return kind
     raise AssertionError("Every value is a span")
 
 
-def generalize(examples: Sequence[str]) -> Tuple[Pattern, List[Bindings]]:
+def bracket_tokens(tokens: Sequence[str]) -> Optional[list]:
+    """Annotate tokens with bracket depth for structurally consistent alignment."""
+    expected = []
+    result = []
+    quote = None
+    escaped = False
+    for token in tokens:
+        result.append((token, len(expected)))
+        if quote:
+            if escaped:
+                escaped = False
+            elif token == "\\":
+                escaped = True
+            elif token == quote:
+                quote = None
+        elif token in {"'", '"', "`"}:
+            quote = token
+        elif token in BRACKETS:
+            expected.append(BRACKETS[token])
+        elif token in {")", "]", "}"}:
+            if not expected or expected.pop() != token:
+                return None
+    return None if expected or quote else result
+
+
+def generalize(examples: Sequence[str], *, structured: bool = False) -> Tuple[Pattern, List[Bindings]]:
     """Align every sequence against the first and retain shared token anchors."""
     if not examples:
         raise ValueError("At least one example is required")
@@ -349,10 +554,15 @@ def generalize(examples: Sequence[str]) -> Tuple[Pattern, List[Bindings]]:
     first = sequences[0]
     if not first:
         raise ValueError("A source example must contain text")
+    aligned_sequences = sequences
+    if structured:
+        annotated = [bracket_tokens(sequence) for sequence in sequences]
+        if all(sequence is not None for sequence in annotated):
+            aligned_sequences = annotated
     alignments = [{index: index for index in range(len(first))}]
-    for sequence in sequences[1:]:
+    for sequence in aligned_sequences[1:]:
         alignment = {}
-        for block in SequenceMatcher(None, first, sequence, autojunk=False).get_matching_blocks():
+        for block in SequenceMatcher(None, aligned_sequences[0], sequence, autojunk=False).get_matching_blocks():
             for offset in range(block.size):
                 alignment[block.a + offset] = block.b + offset
         alignments.append(alignment)
@@ -419,11 +629,20 @@ def infer_repeat(source: Pattern, rows: Sequence[Bindings], wants: Sequence[str]
     return None
 
 
-def learn_rewrite(name: str, pairs: Sequence[Tuple[str, str]], boundary: str = "tokens", output_extension: Optional[str] = None) -> Rule:
+def learn_rewrite(name: str, pairs: Sequence[Tuple[str, str]], boundary: str = "tokens", output_extension: Optional[str] = None, whitespace: str = "exact") -> Rule:
+    try:
+        return _learn_rewrite(name, pairs, boundary, output_extension, whitespace, structured=True)
+    except ValueError:
+        # Delimiter-aware alignment can miss shared text in unconventional
+        # examples. Retain the original token alignment as a fallback.
+        return _learn_rewrite(name, pairs, boundary, output_extension, whitespace, structured=False)
+
+
+def _learn_rewrite(name: str, pairs: Sequence[Tuple[str, str]], boundary: str, output_extension: Optional[str], whitespace: str, *, structured: bool) -> Rule:
     if len(pairs) < 2:
         raise ValueError("Supply at least two paired examples to learn a transformation")
     haves, wants = zip(*pairs)
-    source, rows = generalize(haves)
+    source, rows = generalize(haves, structured=structured)
     if not capture_types(source):
         raise ValueError("The source examples have no variation. Supply more diverse examples.")
     target: Optional[Pattern] = None
@@ -431,7 +650,7 @@ def learn_rewrite(name: str, pairs: Sequence[Tuple[str, str]], boundary: str = "
         target = compact((Literal(wants[0]),))
     elif all(wants):
         try:
-            generalized, target_rows = generalize(wants)
+            generalized, target_rows = generalize(wants, structured=structured)
             mapping = {}
             for capture in capture_types(generalized):
                 values = [row[capture] for row in target_rows]
@@ -450,10 +669,14 @@ def learn_rewrite(name: str, pairs: Sequence[Tuple[str, str]], boundary: str = "
         target = infer_repeat(source, rows, wants)
     if target is None:
         raise ValueError("Could not explain the target with captured values or bounded repetition. Add examples or define a rule.")
-    rule = Rule(name, source, target, boundary=boundary, output_extension=output_extension)
+    rule = Rule(name, source, target, boundary=boundary, output_extension=output_extension, whitespace=whitespace)
     for (have, want), row in zip(pairs, rows):
         if render(source, row) != have or rule.instantiate(row) != want:
             raise ValueError("Candidate rule failed example replay")
+        if whitespace == "loose":
+            matches = find_matches(source, have, full=True, whitespace=whitespace)
+            if not any(match.bindings == row and have[:match.start] + rule.replace(have, match) + have[match.end:] == want for match in matches):
+                raise ValueError("Loose rule failed example replay. Use consistent example formatting or define a rule.")
     return rule
 
 

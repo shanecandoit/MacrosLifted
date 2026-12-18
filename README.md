@@ -128,7 +128,19 @@ Author a rule directly with `define RULE.json`.
 }
 ```
 
-Capture types include `span`, `line`, `token`, `identifier`, `integer` and `nonnegative_integer`. A repeated capture must contain the same text. Variable-length captures have a 128-token limit. A target may also use the bounded `repeat_join` constructor, as in the learned arithmetic example. Set `"boundary": "lines"` in a manifest to require matches to span complete lines, or use the default `tokens` for token-aligned fragments. Set `"output_extension": ".js"` for a rule producing JavaScript files from another format.
+Capture types include `span`, `line`, `expr`, `token`, `identifier`, `integer` and `nonnegative_integer`. An `expr` captures balanced delimiters and quoted strings, including nested calls. A repeated capture must contain the same text. Variable-length captures have a 128-token limit. A target may also use the bounded `repeat_join` constructor, as in the learned arithmetic example. Set `"boundary": "lines"` in a manifest to require matches to span complete lines, or use the default `tokens` for token-aligned fragments. Set `"whitespace": "loose"` to match different spacing, indentation and line endings. Exact whitespace is the default. Set `"output_extension": ".js"` for a rule producing JavaScript files from another format.
+
+## Rewrite a directory
+
+From the REPL, pass a directory to `find`, `preview` or `apply` to process its text files recursively.
+
+```text
+lift> find issue-label work
+lift> preview issue-label work
+lift> apply issue-label work
+```
+
+Directory rewrites save processed files and per-file provenance records under the workspace. Files with ambiguous matches or rewrite errors are reported individually and skipped while the other files are processed. Select a single file when supplying a match number. The [guide's directory walkthrough](guide.html#directories) demonstrates learning a code migration with nested expressions.
 
 ## Saved artifacts
 
@@ -175,9 +187,9 @@ A fresh checkout can reproduce the included demonstrations from `examples/` usin
 
 ## Current scope
 
-The first miner uses exact token repeats, line/block clustering and anchored alignment. Its description-length gain is a deterministic token-cost estimate. Paired induction supports direct capture transfer and bounded repeated output. The matcher is token-aligned and uses exact literal whitespace, so differently formatted examples may require another rule.
+The first miner uses exact token repeats, line/block clustering and anchored alignment. Its description-length gain is a deterministic token-cost estimate. Paired induction supports direct capture transfer, bracket-aware alignment and bounded repeated output. The token-aligned matcher supports exact and loose whitespace modes.
 
-Source line endings are part of the text. For multiline patterns, use examples and input files with matching line endings. File-reference examples preserve their original bytes, and the bundled fixtures use LF across platforms.
+For exact multiline patterns, use examples and input files with matching line endings. Loose mode accepts LF and CRLF and adapts literal replacement layout to the input. File-reference examples preserve their original bytes, and the bundled fixtures use LF across platforms.
 
 `find` enumerates applicable matches. When matches overlap, `preview` and `apply` accept a match number to resolve the ambiguity. Code transformations are syntactic proposals. Check language-specific behavior and the documented rule scope before applying them to production code.
 

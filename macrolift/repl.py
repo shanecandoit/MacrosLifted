@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from .engine import capture_types, display, encode
-from .workspace import Workspace, apply_proposals, proposals, select_proposals
+from .workspace import UnsupportedTextFile, Workspace, apply_proposals, proposals, select_proposals
 
 
 def arguments(line: str, minimum: int, maximum: int, usage: str) -> list:
@@ -104,6 +104,7 @@ class LiftShell(cmd.Cmd):
         if rule.scope:
             print(f"Scope: {rule.scope}")
         print(f"Match boundary: {rule.boundary}")
+        print(f"Whitespace: {rule.whitespace}")
         if rule.output_extension:
             print(f"Output extension: {rule.output_extension}")
         print(f"Evidence: {len(rule.evidence)} example(s)")
@@ -134,16 +135,26 @@ class LiftShell(cmd.Cmd):
             print("No examples attached")
 
     def do_find(self, line):
-        """find RULE [FILE] - enumerate matches in a file or the ingested corpus."""
-        values = arguments(line, 1, 2, "find RULE [FILE]")
+        """find RULE [PATH] - enumerate matches in a file, directory or the ingested corpus."""
+        values = arguments(line, 1, 2, "find RULE [PATH]")
         rule = self.workspace.rule(values[0])
+        directory = False
         if len(values) == 2:
-            documents = [self.workspace.source(Path(values[1]))]
+            path = Path(values[1])
+            directory = path.is_dir()
+            documents = self._directory_documents(path) if directory else [(path, *self.workspace.source(path))]
         else:
-            documents = [(reference, self.workspace.read_reference(reference)) for reference in self.workspace.corpus]
+            documents = [(Path(reference["origin"]), reference, self.workspace.read_reference(reference)) for reference in self.workspace.corpus]
         total = 0
-        for reference, text in documents:
-            candidates = proposals(rule, text)
+        for path, reference, text in documents:
+            try:
+                candidates = proposals(rule, text)
+            except ValueError as error:
+                if not directory:
+                    raise
+                self.had_error = True
+                print(f"Skipped {path}: {error}")
+                continue
             if candidates:
                 print(reference["origin"])
             for index, candidate in enumerate(candidates, 1):
@@ -172,32 +183,73 @@ class LiftShell(cmd.Cmd):
                 applicable += 1
         print(f"{applicable} applicable rule(s)")
 
-    def _patch(self, line, *, write: bool):
-        values = arguments(line, 2, 3, "apply RULE FILE [MATCH_NUMBER]" if write else "preview RULE FILE [MATCH_NUMBER]")
-        rule = self.workspace.rule(values[0])
-        if rule.kind != "rewrite":
-            raise ValueError("Choose a rewrite rule. Use fold or render for macros.")
-        path = Path(values[1])
-        reference, text = self.workspace.source(path)
-        selection = int(values[2]) if len(values) == 3 else None
-        selected = select_proposals(proposals(rule, text), selection)
+    def _directory_documents(self, directory):
+        for path in self.workspace.directory_files(directory):
+            try:
+                reference, text = self.workspace.source(path, text_only=True)
+            except UnsupportedTextFile as error:
+                print(f"Skipped {path}: {error}")
+                continue
+            except (OSError, ValueError) as error:
+                print(f"Skipped {path}: {error}")
+                self.had_error = True
+                continue
+            yield path, reference, text
+
+    def _write_or_preview(self, rule, path, reference, text, selected, *, write):
         result = apply_proposals(text, selected)
         if write:
             output, record = self.workspace.save_patch(rule, path, selected, reference, text)
             print(f"Saved {len(selected)} rewrite(s) to {output}")
             print(f"Patch evidence: {record}")
         else:
-            diff = "".join(line if line.endswith("\n") else line + "\n" for line in difflib.unified_diff(
+            diff = "".join(line.rstrip("\r\n") + "\n" for line in difflib.unified_diff(
                 text.splitlines(keepends=True), result.splitlines(keepends=True),
                 fromfile=str(path), tofile=f"{path} (preview)"))
             print(diff or "The rule produces identical text.", end="\n" if not diff.endswith("\n") else "")
 
+    def _patch(self, line, *, write: bool):
+        values = arguments(line, 2, 3, "apply RULE PATH [MATCH_NUMBER]" if write else "preview RULE PATH [MATCH_NUMBER]")
+        rule = self.workspace.rule(values[0])
+        if rule.kind != "rewrite":
+            raise ValueError("Choose a rewrite rule. Use fold or render for macros.")
+        path = Path(values[1])
+        selection = int(values[2]) if len(values) == 3 else None
+        if not path.is_dir():
+            reference, text = self.workspace.source(path)
+            selected = select_proposals(proposals(rule, text), selection)
+            self._write_or_preview(rule, path, reference, text, selected, write=write)
+            return
+        if selection is not None:
+            raise ValueError("A match number requires a single file. Use find RULE DIRECTORY to locate files.")
+
+        matched = rewrites = unmatched = review = 0
+        for filename, reference, text in self._directory_documents(path):
+            try:
+                candidates = proposals(rule, text)
+                if not candidates:
+                    unmatched += 1
+                    continue
+                selected = select_proposals(candidates)
+                if write:
+                    print(filename)
+                self._write_or_preview(rule, filename, reference, text, selected, write=write)
+            except (OSError, ValueError) as error:
+                print(f"Skipped {filename}: {error}")
+                review += 1
+                self.had_error = True
+                continue
+            matched += 1
+            rewrites += len(selected)
+        print(f"{'Saved' if write else 'Previewed'} {rewrites} rewrite(s) across {matched} file(s). "
+              f"{unmatched} file(s) without matches; {review} file(s) with rewrite errors.")
+
     def do_preview(self, line):
-        """preview RULE FILE [MATCH_NUMBER] - show a proposed diff."""
+        """preview RULE PATH [MATCH_NUMBER] - show proposed diffs for a file or directory."""
         self._patch(line, write=False)
 
     def do_apply(self, line):
-        """apply RULE FILE [MATCH_NUMBER] - save rewritten text and a patch record under outputs/."""
+        """apply RULE PATH [MATCH_NUMBER] - save rewritten files and patch records under outputs/."""
         self._patch(line, write=True)
 
     def do_render(self, line):

@@ -100,8 +100,10 @@
         <a href="#text">Text and records</a>
         <a href="#mining">Mining and folding</a>
         <a href="#own-rules">Rule authoring</a>
+        <a href="#directories">Directory rewrites</a>
         <a href="#outputs">Saved outputs</a>
         <a href="#commands">Command reference</a>
+        <a href="#troubleshooting">Troubleshooting</a>
         <a href="#scope">Current scope</a>
       </nav>
       <div class="aside-links">
@@ -175,7 +177,7 @@ python -m macrolift</code></pre>
 show issue-label
 examples issue-label 1</code></pre>
           <p>The learned rule locates the issue number and status on the source side and places both on the target side. Its two inferred variables are named <code>v1</code> and <code>v2</code>.</p>
-          <pre><code>Have:
+          <pre data-output><code>Have:
 Issue: {{v1:nonnegative_integer}} | state: {{v2:identifier}}
 
 Want:
@@ -187,20 +189,21 @@ Want:
           <pre data-copy data-label="REPL"><code>suggest work/issues.txt
 find issue-label work/issues.txt</code></pre>
           <p>MacroLifting lists two matches and their captured values. The second match uses the new status <code>blocked</code>, demonstrating that the pattern can generalize beyond the literal training examples.</p>
-          <pre><code>1. lines 1..1  {"v1": "81", "v2": "open"}
-   -&gt; '#81 [open]'
-2. lines 2..2  {"v1": "97", "v2": "blocked"}
-   -&gt; '#97 [blocked]'</code></pre>
+          <pre data-output><code>  1. lines 1..1  {"v1": "81", "v2": "open"}
+     -&gt; '#81 [open]'
+  2. lines 2..2  {"v1": "97", "v2": "blocked"}
+     -&gt; '#97 [blocked]'
+2 applicable match(es)</code></pre>
         </div>
         <div class="step">
           <h3><span class="step-num">05</span> Preview and apply</h3>
           <pre data-copy data-label="REPL"><code>preview issue-label work/issues.txt
 apply issue-label work/issues.txt</code></pre>
           <div class="code-pair">
-            <div><span class="label">Your input</span><pre><code>Issue: 81 | state: open
+            <div><span class="label">Your input</span><pre data-file="work/issues.txt"><code>Issue: 81 | state: open
 Issue: 97 | state: blocked
 Note: review the queue</code></pre></div>
-            <div><span class="label">Saved result</span><pre><code>#81 [open]
+            <div><span class="label">Saved result</span><pre data-artifact="processed"><code>#81 [open]
 #97 [blocked]
 Note: review the queue</code></pre></div>
           </div>
@@ -226,7 +229,7 @@ find issue-label</code></pre>
         <div class="step">
           <h3><span class="step-num">01</span> Supply paired examples</h3>
           <p>Open <a href="examples/arithmetic.json">examples/arithmetic.json</a>. The manifest provides several source and target pairs, including the zero and one cases.</p>
-          <pre><code>{
+          <pre data-file="examples/arithmetic.json"><code>{
   "name": "multiply-to-addition",
   "boundary": "lines",
   "scope": "Elementary arithmetic on nonnegative integer literals, with a repetition count of at most 32.",
@@ -244,7 +247,7 @@ find issue-label</code></pre>
           <pre data-copy data-label="REPL"><code>learn examples/arithmetic.json
 show multiply-to-addition</code></pre>
           <p>The learner identifies two varying integer captures and discovers a target construction that reproduces all four pairs.</p>
-          <pre><code>Have:
+          <pre data-output><code>Have:
 {{v1:nonnegative_integer}} * {{v2:nonnegative_integer}}
 
 Want:
@@ -256,13 +259,13 @@ repeat_join(v1, v2, separator=' + ', empty='0', range=0..32)</code></pre>
           <pre data-copy data-label="REPL"><code>find multiply-to-addition examples/inputs/arithmetic.txt
 preview multiply-to-addition examples/inputs/arithmetic.txt</code></pre>
           <div class="code-pair">
-            <div><span class="label">Input</span><pre><code>12 * 5
+            <div><span class="label">Input</span><pre data-file="examples/inputs/arithmetic.txt"><code>12 * 5
 2 * 0
 6 * 1
 3 * 33
 -3 * 4
 3 * 4.5</code></pre></div>
-            <div><span class="label">Proposed result</span><pre><code>12 + 12 + 12 + 12 + 12
+            <div><span class="label">Proposed result</span><pre data-preview="examples/inputs/arithmetic.txt"><code>12 + 12 + 12 + 12 + 12
 0
 6
 3 * 33
@@ -290,15 +293,15 @@ find loop-to-map examples/inputs/loop.js
 preview loop-to-map examples/inputs/loop.js
 apply loop-to-map examples/inputs/loop.js</code></pre>
         <div class="code-pair">
-          <div><span class="label">Have</span><pre><code>const names = [];
+          <div><span class="label">Have</span><pre data-file="examples/inputs/loop.js"><code>const names = [];
 for (const user of users) {
   names.push(getName(user));
 }</code></pre></div>
-          <div><span class="label">Want</span><pre><code>const names = users.map(user =&gt; getName(user));</code></pre></div>
+          <div><span class="label">Want</span><pre data-artifact="processed"><code>const names = users.map(user =&gt; getName(user));</code></pre></div>
         </div>
         <p class="caption">The processed JavaScript file is saved under <code>outputs/processed/</code>.</p>
         <h3>What the system learned</h3>
-        <pre><code>Have:
+        <pre data-output><code>Have:
 const {{v1:identifier}} = [];
 for (const {{v2:identifier}} of {{v3:identifier}}) {
   {{v1:identifier}}.push({{v4:identifier}}({{v2:identifier}}));
@@ -312,13 +315,13 @@ const {{v1:identifier}} = {{v3:identifier}}.map({{v2:identifier}} =&gt; {{v4:ide
 preview loop-to-filter examples/inputs/filter.js
 apply loop-to-filter examples/inputs/filter.js</code></pre>
         <div class="code-pair">
-          <div><span class="label">Have</span><pre><code>const valid = [];
+          <div><span class="label">Have</span><pre data-file="examples/inputs/filter.js"><code>const valid = [];
 for (const order of orders) {
   if (isValid(order)) {
     valid.push(order);
   }
 }</code></pre></div>
-          <div><span class="label">Want</span><pre><code>const valid = orders.filter(order =&gt; isValid(order));</code></pre></div>
+          <div><span class="label">Want</span><pre data-artifact="processed"><code>const valid = orders.filter(order =&gt; isValid(order));</code></pre></div>
         </div>
         <p class="caption">Training pairs are in <a href="examples/javascript-filter.json">javascript-filter.json</a>. The <code>apply</code> command prints the processed filename.</p>
         <div class="callout warning">
@@ -334,8 +337,8 @@ show comprehension-to-js-map
 preview comprehension-to-js-map examples/inputs/list-comprehension.py
 apply comprehension-to-js-map examples/inputs/list-comprehension.py</code></pre>
         <div class="code-pair">
-          <div><span class="label">Python input</span><pre><code>aliases = [get_alias(person) for person in people]</code></pre></div>
-          <div><span class="label">JavaScript output</span><pre><code>const aliases = people.map(person =&gt; get_alias(person));</code></pre></div>
+          <div><span class="label">Python input</span><pre data-file="examples/inputs/list-comprehension.py"><code>aliases = [get_alias(person) for person in people]</code></pre></div>
+          <div><span class="label">JavaScript output</span><pre data-artifact="processed"><code>const aliases = people.map(person =&gt; get_alias(person));</code></pre></div>
         </div>
         <p class="caption"><a href="examples/inputs/list-comprehension.py">Original Python</a> · Generated JavaScript in <code>outputs/processed/</code></p>
         <p>The source and destination share four parameter roles. The output reorders those parameters to follow JavaScript's syntax. The manifest sets <code>"output_extension": ".js"</code>, so the resulting file has the target language's file extension.</p>
@@ -350,10 +353,10 @@ show service-to-record
 preview service-to-record examples/inputs/service.txt
 apply service-to-record examples/inputs/service.txt</code></pre>
         <div class="code-pair">
-          <div><span class="label">Input</span><pre><code>Service: warehouse
+          <div><span class="label">Input</span><pre data-file="examples/inputs/service.txt"><code>Service: warehouse
 Owner: operations
 Health: /warehouse/health</code></pre></div>
-          <div><span class="label">Output</span><pre><code>warehouse,operations</code></pre></div>
+          <div><span class="label">Output</span><pre data-artifact="processed"><code>warehouse,operations</code></pre></div>
         </div>
         <p>The learner captures the service name and owner. Matching also checks that the service name in the URL equals the heading's value. The target uses the two captured values to construct a row in the saved text file.</p>
         <p>Similar rules could extract information from logs, standardize reports, or convert between file formats.</p>
@@ -365,7 +368,7 @@ Health: /warehouse/health</code></pre></div>
         <div class="step">
           <h3><span class="step-num">01</span> Learn a named macro from files</h3>
           <p>The <a href="examples/service-macro.json">service macro manifest</a> references three files with a common structure.</p>
-          <pre><code>{
+          <pre data-file="examples/service-macro.json"><code>{
   "name": "service-card",
   "examples": [
     {"file": "corpus/billing.txt"},
@@ -380,19 +383,61 @@ examples service-card 1</code></pre>
         <div class="step">
           <h3><span class="step-num">02</span> Discover other patterns automatically</h3>
           <pre data-copy data-label="REPL"><code>ingest examples/corpus
-corpus
-mine 10
-rules</code></pre>
-          <p>Ingestion saves content-addressed copies of the local text files and records their identities. Mining looks for recurring token sequences and similar lines, blocks and documents. The number <code>10</code> selects the maximum number of proposed macros to add.</p>
-          <p>Each mined candidate has an estimated <code>gain</code> in token-cost units. Larger gain means the proposed rule accounts for repeated content economically under the prototype's cost model. Inspect the patterns and their examples to judge their usefulness.</p>
+corpus</code></pre>
+          <p>Ingestion saves content-addressed copies of the local text files and records their identities. Mining looks for repeated text and for lines, blocks and documents with a similar shape, then aligns each group into a pattern. The number <code>10</code> is the most candidates it will save.</p>
+          <pre data-copy data-label="REPL"><code>mine 10</code></pre>
+          <p>This is the output in a fresh workspace after completing the guide up to this point. Each line names a candidate, its estimated <code>gain</code> in tokens saved, and the number of fragments it covers. The generated names come from hashes of the patterns.</p>
+          <pre data-output="exact"><code>service-card              gain~38     4 examples
+macro-2043d4d1fe          gain~14     4 examples
+macro-97a9677e78          gain~7      4 examples
+macro-39d2f2f88b          gain~5      4 examples
+macro-8d42b47663          gain~5      4 examples
+macro-ac6f66b85e          gain~3      2 examples
+macro-a1623cce7e          gain~2      2 examples
+macro-cb175a33fe          gain~1      2 examples
+macro-f666806c34          gain~1      2 examples
+Saved 9 candidate macro(s) to …library.json</code></pre>
+          <p class="caption">If you skipped <a href="#your-first-rule">Your first custom rule</a>, <code>work/issues.txt</code> is not in your corpus, and the two candidates that come from it are missing.</p>
+          <h3>Reading the candidates</h3>
+          <p>The first candidate describes the entire service card. Its definition is identical to the macro from step 01, so the miner added the fourth corpus file, <code>notifications.txt</code>, to that rule's evidence. That is why it now has 4 examples instead of 3.</p>
+          <p>The other candidates are pieces of the same cards and of the issue records.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Candidate</th><th>Pattern</th><th>Where it comes from</th></tr></thead>
+              <tbody>
+                <tr><td><code>macro-2043d4d1fe</code></td><td><code>Health: /{{v1:identifier}}/health</code></td><td>The last line of every service card</td></tr>
+                <tr><td><code>macro-97a9677e78</code></td><td><code>Health: /</code></td><td>An exact phrase from that same line</td></tr>
+                <tr><td><code>macro-39d2f2f88b</code></td><td><code>Owner: {{v1:identifier}}</code></td><td>The second line of every card</td></tr>
+                <tr><td><code>macro-8d42b47663</code></td><td><code>Service: {{v1:identifier}}</code></td><td>The first line of every card</td></tr>
+                <tr><td><code>macro-ac6f66b85e</code></td><td><code>Issue: {{v1:nonnegative_integer}} | state: {{v2:identifier}}</code></td><td>The two records in <code>work/issues.txt</code></td></tr>
+                <tr><td><code>macro-a1623cce7e</code>, <code>macro-f666806c34</code></td><td><code>Owner: platform</code></td><td>A line shared by the search and notifications cards, saved once with its line break and once without</td></tr>
+                <tr><td><code>macro-cb175a33fe</code></td><td><code>| state:</code></td><td>A phrase from the issue records</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The miner keeps candidates even when a larger candidate already covers the same text. <code>gain</code> measures estimated token savings. Judge the candidate's usefulness by inspecting its pattern with <code>show</code> and its source fragments with <code>examples</code>.</p>
+          <pre data-copy data-label="REPL"><code>show macro-97a9677e78
+examples macro-f666806c34 1</code></pre>
+          <pre data-output><code>macro-97a9677e78 [macro, 97a9677e7804]
+Have:
+Health: /
+Match boundary: tokens
+Whitespace: exact
+Evidence: 4 example(s)
+Example 1 (mined)
+  example: …notifications.txt bytes 23..38
+Owner: platform</code></pre>
+          <div class="callout warning">
+            <p><strong>Mined candidates join your library.</strong> They are saved next to the rules you learned, and <code>suggest</code> and <code>fold</code> consider them. There is no command to delete a rule yet. To explore an unfamiliar corpus, mine in a separate workspace, such as <code>python -m macrolift --output outputs/mining</code>.</p>
+          </div>
         </div>
         <div class="step">
           <h3><span class="step-num">03</span> Search and generate</h3>
           <pre data-copy data-label="REPL"><code>find service-card
 suggest examples/inputs/service.txt
 render service-card v1=payments v2=finance</code></pre>
-          <p>Without a filename, <code>find</code> searches the ingested corpus. <code>suggest</code> checks which library rules match the given file. <code>render</code> fills the macro's parameters and saves a newly generated document.</p>
-          <pre><code>Service: payments
+          <p>Without a filename, <code>find</code> searches the ingested corpus. <code>suggest</code> checks which library rules match the given file. It lists several of the mined fragments too, because each one matches part of the file. <code>render</code> fills the macro's parameters and saves a newly generated document.</p>
+          <pre data-artifact="generated"><code>Service: payments
 Owner: finance
 Health: /payments/health</code></pre>
           <p class="caption">The generated service card is saved under <code>outputs/generated/</code>.</p>
@@ -407,7 +452,7 @@ Health: /payments/health</code></pre>
   "bindings": {"v1": "warehouse", "v2": "operations"}
 }</code></pre>
           <p>Use the path printed by <code>fold</code> with <code>expand</code>. The filename depends on the source and folded representation. Replace <code>FILENAME.json</code> below with the filename from your run.</p>
-          <pre><code>expand outputs/folded/FILENAME.json</code></pre>
+          <pre data-expand="examples/inputs/service.txt"><code>expand outputs/folded/FILENAME.json</code></pre>
           <div class="callout"><p><strong>Exact round trip.</strong> Expansion verifies the original content hash. The expanded result reproduces <a href="examples/inputs/service.txt">the source document</a> byte-for-byte and is saved under <code>outputs/expanded/</code>.</p></div>
         </div>
       </section>
@@ -428,7 +473,7 @@ Health: /payments/health</code></pre>
         <p>Use an <code>examples</code> array with individual text fragments or file references to learn a reusable macro without target examples. The service-card experiment illustrates this format.</p>
         <h3>Define the pattern yourself</h3>
         <p>Use a <code>have</code> pattern with named captures and a <code>want</code> construction. Here is the supplied <a href="examples/defined-rule.json">defined-rule.json</a>.</p>
-        <pre><code>{
+        <pre data-file="examples/defined-rule.json"><code>{
   "name": "normalize-service",
   "have": "service={{service:identifier}}\nowner={{owner:identifier}}",
   "want": "Service: {{service}}\nOwner: {{owner}}"
@@ -447,18 +492,65 @@ apply normalize-service examples/inputs/config.txt</code></pre>
               <tr><td><code>nonnegative_integer</code></td><td>Canonical digits representing zero or a positive integer</td><td><code>42</code></td></tr>
               <tr><td><code>integer</code></td><td>A canonical integer with an optional minus sign</td><td><code>-7</code></td></tr>
               <tr><td><code>token</code></td><td>Exactly one tokenizer token</td><td><code>:</code></td></tr>
+              <tr><td><code>expr</code></td><td>Nonempty text with balanced parentheses, brackets, braces and quoted strings. It may span lines inside delimiters.</td><td><code>lookup(user.id, format(name))</code></td></tr>
               <tr><td><code>line</code></td><td>Nonempty text without a line break</td><td><code>quarterly report</code></td></tr>
               <tr><td><code>span</code></td><td>A bounded contiguous token span, which may be empty</td><td><code>yes, please</code></td></tr>
             </tbody>
           </table>
         </div>
         <p>Use <code>"boundary": "lines"</code> for complete-line matches or the default <code>tokens</code> for token-aligned fragments. A variable-length capture is currently limited to 128 tokens. Set <code>output_extension</code> to choose a file extension for generated and rewritten files.</p>
+        <p>Set <code>"whitespace": "loose"</code> in a <code>learn</code> or <code>define</code> manifest to allow changes in spacing, indentation and line-ending style. The default setting is <code>exact</code>. In loose mode, surrounding whitespace stays in the source and literal output lines follow its base indentation and line-ending style. Use consistently formatted teaching pairs, then test the rule on variations.</p>
         <h3>Resolving ambiguous matches</h3>
         <p>A variable-length capture can yield multiple possible matches. The <code>find</code> command assigns match numbers for a given file. If matches overlap, choose one explicitly when previewing and applying the rewrite.</p>
         <pre><code>find RULE FILE
 preview RULE FILE 2
 apply RULE FILE 2</code></pre>
         <p>When all candidates are non-overlapping, omitting the number applies all of them in source order.</p>
+      </section>
+
+      <section class="section" id="directories">
+        <h2>Apply a learned code change across a directory</h2>
+        <p>Teach a small logging API migration using a mix of simple values, property access and nested calls. The loose whitespace setting lets the same rule match differently formatted code.</p>
+        <p>Exit the REPL and run these commands from the project directory in Git Bash.</p>
+        <pre data-copy data-label="Git Bash"><code>mkdir -p work/refactor/nested
+cat &gt; work/logging.json &lt;&lt;'JSON'
+{
+  "name": "update-logging",
+  "boundary": "lines",
+  "whitespace": "loose",
+  "pairs": [
+    {"have": "console.log(value);", "want": "logger.info(value);"},
+    {"have": "console.log(format(user));", "want": "logger.info(format(user));"},
+    {"have": "console.log(item.name);", "want": "logger.info(item.name);"}
+  ]
+}
+JSON
+cat &gt; work/refactor/main.js &lt;&lt;'JS'
+function showUser(user) {
+    console.log( format(user.name) );
+}
+JS
+cat &gt; work/refactor/nested/lookup.js &lt;&lt;'JS'
+console.log(lookup(key, normalize(value)));
+JS
+python -m macrolift</code></pre>
+        <pre data-copy data-label="REPL"><code>learn work/logging.json
+show update-logging</code></pre>
+        <pre data-output><code>Have:
+console.log({{v1:expr}});
+Want:
+logger.info({{v1:expr}});
+Match boundary: lines
+Whitespace: loose</code></pre>
+        <p>The learner infers an <code>expr</code> capture because the examples include a balanced call along with simpler expressions. This capture keeps nested delimiters together during matching. It is a structural text matcher, so review the proposed changes for language-specific behavior.</p>
+        <pre data-copy data-label="REPL"><code>find update-logging work/refactor
+preview update-logging work/refactor</code></pre>
+        <pre data-output><code>Previewed 2 rewrite(s) across 2 file(s). 0 file(s) without matches; 0 file(s) with rewrite errors.</code></pre>
+        <p>Review the individual diffs. Then save a processed artifact and patch record for each matching file.</p>
+        <pre data-copy data-label="REPL"><code>apply update-logging work/refactor</code></pre>
+        <pre data-output><code>Saved 2 rewrite(s) across 2 file(s). 0 file(s) without matches; 0 file(s) with rewrite errors.</code></pre>
+        <p>Directory commands recurse through text files, skipping files with NUL bytes, files over 1 MB, symlinks and generated or dependency directories such as <code>.git</code>, <code>.venv</code>, <code>node_modules</code> and <code>outputs</code>. Files with ambiguous matches or other rewrite errors are reported and skipped. A noninteractive command returns a failing exit status when such errors occur, even if other files were processed successfully. Use <code>find RULE FILE</code> and a match number to resolve ambiguity.</p>
+        <p>Each processed file is saved under <code>outputs/processed/</code>, with its original source path recorded in <code>outputs/patches/</code>. Review the results and run your project tests before integrating them into the source tree.</p>
       </section>
 
       <section class="section" id="outputs">
@@ -499,10 +591,10 @@ examples loop-to-map 1</code></pre>
               <tr><td><code>rules</code></td><td>List all saved rules.</td></tr>
               <tr><td><code>show RULE</code></td><td>View the source, target, scope and parameter types.</td></tr>
               <tr><td><code>examples RULE [NUMBER]</code></td><td>Retrieve the stored evidence for a rule.</td></tr>
-              <tr><td><code>find RULE [FILE]</code></td><td>Search a file or the ingested corpus and list parameter bindings.</td></tr>
+              <tr><td><code>find RULE [PATH]</code></td><td>Search a file, directory or the ingested corpus and list parameter bindings.</td></tr>
               <tr><td><code>suggest FILE</code></td><td>List library rules that have applicable matches in a file.</td></tr>
-              <tr><td><code>preview RULE FILE [MATCH_NUMBER]</code></td><td>Show a diff for a proposed rewrite.</td></tr>
-              <tr><td><code>apply RULE FILE [MATCH_NUMBER]</code></td><td>Save rewritten text and a patch record.</td></tr>
+              <tr><td><code>preview RULE PATH [MATCH_NUMBER]</code></td><td>Show proposed diffs for a file or directory. A match number selects one match in a file.</td></tr>
+              <tr><td><code>apply RULE PATH [MATCH_NUMBER]</code></td><td>Save rewritten files and patch records. A match number requires a single file.</td></tr>
               <tr><td><code>render RULE [NAME=VALUE ...]</code></td><td>Instantiate a rule with supplied parameter values.</td></tr>
               <tr><td><code>ingest PATH [PATH ...]</code></td><td>Snapshot local files or directories for corpus mining.</td></tr>
               <tr><td><code>corpus</code></td><td>List ingested documents.</td></tr>
@@ -518,11 +610,66 @@ examples loop-to-map 1</code></pre>
         <pre data-copy data-label="Git Bash"><code>python -m macrolift -c 'learn examples/arithmetic.json' -c 'apply multiply-to-addition examples/inputs/arithmetic.txt'</code></pre>
       </section>
 
+      <section class="section" id="troubleshooting">
+        <h2>Troubleshooting</h2>
+        <p>Most problems come from a pattern that is stricter than you expect. Start with <code>show RULE</code> to see exactly what the rule matches, including its capture types and match boundary.</p>
+
+        <h3>Nothing matches</h3>
+        <p><code>find</code> prints <code>0 applicable match(es)</code>, <code>suggest</code> leaves the rule out, or <code>preview</code> reports <code>Error: No applicable matches</code>. Check these causes in order.</p>
+        <ul>
+          <li><strong>Whitespace differs.</strong> With <code>Whitespace: exact</code>, spaces, tabs and indentation in a literal pattern must match exactly. If <code>x = 1</code> should also match <code>x=1</code>, add <code>"whitespace": "loose"</code> to the manifest and relearn or redefine it. Use the new rule name printed by the command.</li>
+          <li><strong>Line endings differ.</strong> Exact multiline rules learned from LF examples can miss files saved with CRLF, which is common on Windows. Use loose whitespace matching for line-ending tolerance, or convert the input to the same line endings as your examples with your editor.</li>
+          <li><strong>The text is indented and the rule uses <code>"boundary": "lines"</code>.</strong> Exact matching requires the pattern to include the line's indentation. Loose whitespace matching permits indentation before the first token.</li>
+          <li><strong>A value is outside its capture type.</strong> <code>identifier</code> accepts names, while <code>p.price</code> or <code>getId()</code> require a wider type. <code>nonnegative_integer</code> accepts whole numbers from zero upwards. Include a pair with the relevant variation or use <code>define</code> with an appropriate type such as <code>expr</code>, <code>line</code> or <code>span</code>.</li>
+          <li><strong>A parameter appears twice.</strong> If <code>show</code> displays something like <code>from={{v1}} to={{v1}}</code>, the two values were identical in every example, so the learner assumed they always are. Add a pair in which they differ.</li>
+          <li><strong>You are in a different workspace.</strong> Each <code>--output</code> directory has its own library. Use the same <code>--output</code> as the session in which you learned the rule. <code>rules</code> lists what the current workspace contains.</li>
+        </ul>
+
+        <h3><code>Error: Some matches overlap or have ambiguous bindings</code></h3>
+        <p>A <code>span</code> or <code>line</code> capture can end in several places, so the rule matches overlapping regions of the file. A <code>span</code> can also continue across line breaks. <code>preview</code> and <code>apply</code> refuse to guess which match you mean.</p>
+        <ul>
+          <li>Run <code>find RULE FILE</code> to list every candidate with its captured values, then pass the number you want, as in <code>apply RULE FILE 2</code>.</li>
+          <li>Narrow the capture or add a literal delimiter after it. Use <code>expr</code> for balanced code expressions, and <code>"boundary": "lines"</code> when the rule should match complete lines.</li>
+          <li>During directory preview or apply, the command skips the affected file and continues processing the other files. Resolve the ambiguous matches individually.</li>
+        </ul>
+
+        <h3>The rule name has a suffix, such as <code>issue-label-acd920b6</code></h3>
+        <p>You ran <code>learn</code> again after changing the examples, and they produced a different definition. The old rule keeps the plain name, so the new one gets the start of its hash added. <code>learn</code> prints the new name. Use that name in later commands. <code>rules</code> lists both versions.</p>
+        <p>There is no command to delete a rule yet. To start over with a clean library, use a new workspace with <code>--output</code>.</p>
+
+        <h3>Learning fails</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Message</th><th>What it means</th></tr></thead>
+            <tbody>
+              <tr><td><code>Could not explain the target with captured values or bounded repetition</code></td><td>The learner could not construct the varying parts of <code>want</code> using source captures or bounded repetition. Changing the case of a captured value, calculating arbitrary results, and translating arbitrary words need richer operations. Check the varying values, or use <code>define</code> if you know the supported target template.</td></tr>
+              <tr><td><code>Loose rule failed example replay</code></td><td>The inferred rule could not reproduce a training output while keeping the input's outer layout. Use consistently formatted pairs with matching outer whitespace, or provide a defined pattern.</td></tr>
+              <tr><td><code>The source examples have no variation</code></td><td>Every <code>have</code> is identical, so there is nothing to capture. Vary the values between pairs.</td></tr>
+              <tr><td><code>Supply at least two paired examples</code></td><td>A rewrite needs two or more pairs. Three or more pairs with different values give a more reliable rule.</td></tr>
+              <tr><td><code>Defined rule fails example N</code></td><td>A <code>define</code> manifest includes pairs, and the stated pattern does not turn pair N's <code>have</code> into its <code>want</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Other messages</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Message</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><td><code>Choose a rewrite rule. Use fold or render for macros.</code></td><td><code>preview</code> and <code>apply</code> need a rule with a <code>want</code> side. Macros, the rules that <code>show</code> displays without a <code>Want:</code>, work with <code>find</code>, <code>fold</code> and <code>render</code>.</td></tr>
+              <tr><td><code>Unknown rule</code> or <code>Ambiguous rule</code></td><td>Check the name with <code>rules</code>. A hash prefix must identify exactly one rule.</td></tr>
+              <tr><td><code>More than 5000 matches</code> or <code>Match search budget exceeded</code></td><td>The pattern is too loose for the file, usually because it starts or ends with a <code>span</code> capture. Add literal text around the capture or use a narrower type.</td></tr>
+              <tr><td><code>Source has changed since matching</code></td><td>The file changed between reading and saving. Run the command again.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="section" id="scope">
         <h2>Current scope and next experiments</h2>
-        <p>The prototype learns flat token patterns through anchored sequence alignment, uses exact literals and typed captures, and supports direct capture transfer and bounded repetition. Exact whitespace is part of the source pattern, so use additional examples or a revised definition to cover different formatting.</p>
+        <p>The prototype learns token patterns through anchored sequence alignment with bracket-aware alignment for paired examples. It supports typed captures, direct capture transfer and bounded repetition. Exact whitespace is the default, and loose matching is available for formatting variations.</p>
         <ul>
-          <li>For multiline rules, keep file line endings consistent with the teaching examples. File-reference examples retain the original line endings, and the bundled fixtures use LF across platforms.</li>
+          <li>For exact multiline rules, keep file line endings consistent with the teaching examples. File-reference examples retain the original line endings, and the bundled fixtures use LF across platforms.</li>
           <li>Mining scores candidates using an approximate token cost. The saved JSON representation is designed for inspection and reconstruction.</li>
           <li>Local corpus ingestion currently skips files over 1 MB and files containing NUL bytes. Mining permits up to 100,000 tokens per run.</li>
           <li>Paired induction uses the supported construction language. Complex computations and semantic correspondence need richer synthesis or explicitly defined transformations.</li>

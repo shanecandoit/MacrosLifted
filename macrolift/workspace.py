@@ -18,6 +18,13 @@ from .engine import (
     parse_pattern, pattern_from_data, render, tokenize,
 )
 
+IGNORED_DIRECTORIES = {".git", ".venv", "venv", "__pycache__", "node_modules", "outputs"}
+MAX_TEXT_BYTES = 1_000_000
+
+
+class UnsupportedTextFile(ValueError):
+    """A file outside the size or text limits of recursive processing."""
+
 
 def read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
@@ -59,7 +66,7 @@ def proposals(rule: Rule, text: str) -> List[Proposal]:
     results = []
     for match in rule.matches(text):
         try:
-            replacement = rule.instantiate(match.bindings)
+            replacement = rule.replace(text, match)
         except ValueError:
             continue
         results.append(Proposal(match, replacement))
@@ -113,10 +120,36 @@ class Workspace:
             raise ValueError(f"Snapshot integrity error: {path}")
         return {"origin": origin, "sha256": identity, "snapshot": relative, "start_byte": 0, "end_byte": len(data)}
 
-    def source(self, path: Path) -> Tuple[dict, str]:
+    def source(self, path: Path, *, text_only: bool = False) -> Tuple[dict, str]:
         path = path.resolve()
+        if text_only and path.stat().st_size > MAX_TEXT_BYTES:
+            raise UnsupportedTextFile("over 1 MB")
         data = path.read_bytes()
+        if text_only and b"\0" in data:
+            raise UnsupportedTextFile("contains NUL bytes")
         return self.snapshot(data, str(path)), decode(data)
+
+    def directory_files(self, directory: Path) -> Iterable[Path]:
+        """Walk local files in a stable order, excluding generated and dependency trees."""
+        base = directory.resolve()
+        if base == self.output or self.output in base.parents:
+            return
+
+        def report_error(error):
+            raise error
+
+        for root, directories, files in os.walk(base, onerror=report_error):
+            parent = Path(root)
+            directories[:] = sorted(name for name in directories if (
+                name not in IGNORED_DIRECTORIES
+                and not (parent / name).is_symlink()
+                and (parent / name) != self.output
+                and (parent / name).resolve() == parent / name
+            ))
+            for name in sorted(files):
+                path = parent / name
+                if path.is_file() and not path.is_symlink():
+                    yield path
 
     def read_reference(self, reference: dict) -> str:
         path = self.output / "sources" / f"{reference['sha256']}.txt"
@@ -184,7 +217,7 @@ class Workspace:
         by_origin = {reference["origin"]: reference for reference in self.corpus}
         added = []
         for path in sorted(sources):
-            if path.stat().st_size > 1_000_000:
+            if path.stat().st_size > MAX_TEXT_BYTES:
                 skipped.append(f"{path} (over 1 MB)")
                 continue
             data = path.read_bytes()
@@ -220,7 +253,7 @@ class Workspace:
                 want, want_ref = self.sample(pair["want"], manifest, f"pairs/{index}/want")
                 pairs.append((have, want))
                 evidence.append({"have": have_ref, "want": want_ref, "status": "provided"})
-            rule = learn_rewrite(name, pairs, data.get("boundary", "tokens"), data.get("output_extension"))
+            rule = learn_rewrite(name, pairs, data.get("boundary", "tokens"), data.get("output_extension"), data.get("whitespace", "exact"))
         elif "examples" in data:
             examples = []
             for index, example in enumerate(data["examples"]):
@@ -228,7 +261,7 @@ class Workspace:
                 examples.append(text)
                 evidence.append({"example": reference, "status": "provided"})
             pattern, rows = generalize(examples)
-            rule = Rule(name, pattern, gain=estimated_gain(pattern, examples, rows), boundary=data.get("boundary", "tokens"), output_extension=data.get("output_extension"))
+            rule = Rule(name, pattern, gain=estimated_gain(pattern, examples, rows), boundary=data.get("boundary", "tokens"), output_extension=data.get("output_extension"), whitespace=data.get("whitespace", "exact"))
         else:
             raise ValueError("A learning manifest needs examples or pairs")
         rule.scope = data.get("scope", "")
@@ -252,12 +285,12 @@ class Workspace:
             target = None
         else:
             raise ValueError("Invalid want template")
-        rule = Rule(data.get("name", manifest.stem), source, target, scope=data.get("scope", ""), boundary=data.get("boundary", "tokens"), output_extension=data.get("output_extension"))
+        rule = Rule(data.get("name", manifest.stem), source, target, scope=data.get("scope", ""), boundary=data.get("boundary", "tokens"), output_extension=data.get("output_extension"), whitespace=data.get("whitespace", "exact"))
         for index, pair in enumerate(data.get("pairs", [])):
             have_text, have_ref = self.sample(pair["have"], manifest, f"pairs/{index}/have")
             want_text, want_ref = self.sample(pair["want"], manifest, f"pairs/{index}/want")
-            matches = find_matches(rule.have, have_text, full=True)
-            predictions = [rule.instantiate(match.bindings) for match in matches]
+            matches = find_matches(rule.have, have_text, full=True, whitespace=rule.whitespace)
+            predictions = [apply_proposals(have_text, [Proposal(match, rule.replace(have_text, match))]) for match in matches]
             if want_text not in predictions:
                 raise ValueError(f"Defined rule fails example {index + 1}")
             rule.evidence.append({"have": have_ref, "want": want_ref, "status": "provided"})
@@ -425,7 +458,9 @@ def fold_text(text: str, rules: Sequence[Rule]) -> Tuple[list, List[Rule]]:
     for rule in rules:
         if rule.kind != "macro":
             continue
-        for match in rule.matches(text):
+        # A folded application expands to the literal template plus its
+        # bindings, so only exact matches can reproduce the original bytes.
+        for match in rule.matches(text, exact=True):
             gain = len(tokenize(text[match.start:match.end])) - application_cost(match.bindings)
             if gain > 0:
                 candidates.append((match.end, match.start, rule.id, gain, rule, match))
